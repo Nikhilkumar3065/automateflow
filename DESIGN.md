@@ -895,13 +895,15 @@ Example:
   "nodes": [
     {
       "id": "trigger_1",
-      "type": "webhook",
+      "type": "trigger",
       "name": "Receive Contact Form",
       "position": {
         "x": 100,
         "y": 100
       },
-      "config": {}
+      "config": {
+        "trigger_type": "webhook"
+      }
     },
     {
       "id": "ai_1",
@@ -970,11 +972,11 @@ Example:
 | id | Unique edge identifier |
 | source | Source node |
 | target | Destination node |
-| branch | Optional condition branch label |
+| sourceHandle | Required on condition edges only. Use the string "true" or "false". |
 
 Canvas positions are presentation metadata and do not determine execution order.
 
-The example schema is illustrative. The final canonical schema will be defined during engine implementation and shared by the frontend, AI copilot, validator and executor.
+Phase 2 uses one trigger type with `config.trigger_type` set to `manual`, `webhook` or `schedule`. Manual triggers include a `sample_data` object. Schedules include an integer `interval_seconds` from 1 to 31,536,000. The editor keeps incomplete changes locally. Saving, restoring and activating use the same backend validator. The definition limit is 256 KiB. Workflow metadata stays on Workflow, while each version stores its nodes and edges.
 
 ---
 
@@ -1030,7 +1032,27 @@ Implementation:
 - Atomically advance next_run_at.
 - Prevent duplicate scheduled executions.
 
-The initial scheduling policy will skip missed intervals after extended downtime rather than generate an unlimited backlog of missed runs.
+The scheduler accepts the stored due occurrence once, then advances by whole intervals until the next due time is strictly in the future. This preserves the original cadence after downtime. Activation sets the first due time to one interval from activation. Deactivation disables the schedule and keeps accepted runs. Both operations and the scheduler lock the workflow before its schedule.
+
+### 11.4 Trigger acceptance and execution history
+
+Phase 2.6 accepts JSON objects up to 256 KiB with at most 20 levels of nesting. The manual endpoint uses the pinned sample when input_data is omitted and respects an explicit empty object. Known sensitive fields are masked before persistence. Field matching cannot identify arbitrary secrets in free text. Never use trigger payloads to transport credentials.
+
+Webhook URLs are available only on explicit owner request. Django masks the path in request and development server logs. Any future proxy must also suppress these paths. Use a stable Idempotency-Key for each event as described in section 20.
+
+The worker validates the pinned version and a backend acceptance marker before processing steps. Queued jobs and scheduled retries survive a worker restart. Section 21 describes interrupted running jobs.
+
+### 11.5 Action execution and branch checkpoints
+
+The executor keeps completed_nodes, pending_nodes, skipped_nodes and outputs. It also records active_edges, inactive_edges and condition_results. Topological order resolves every predecessor before a join. A node runs once when any incoming path is active. Otherwise it gets a skipped StepRun and all its outgoing edges become inactive. The final output is the successful terminal node's output, or an object keyed by node ID for multiple successful terminals. Storage and its checkpoint commit together.
+
+References use dot paths, including zero-based numeric list segments such as `{{start.items.0.name}}`. A standalone reference preserves its JSON type. Embedded scalars become text. The mapper never evaluates returned strings as templates. Missing fields, skipped outputs and masked values fail explicitly. Sensitive fields are unavailable downstream. The engine does not persist a second plaintext or encrypted copy of those values. Business fields remain available separately. Credentials are decrypted only for an authorized request and kept out of node input. Credential deletion checks every saved version.
+
+HTTP resolves and checks addresses before connecting to a checked IP. HTTPS retains the original host for certificate verification. Redirects, proxy inheritance and compressed responses are disabled. Authenticated requests require a fixed HTTPS host. Loopback is blocked by default. In addition to the isolated credential test override, a worker with AUTOMATEFLOW_RELIABILITY_DEMO=1 can reach only the four demonstration URLs on 127.0.0.1 port 8998 (/retry, /fail, /slow and /write). These four do not accept stored credentials. Response size is limited to 256 KiB. Deadlines are checked between reads. DNS and blocking socket operations can still delay interruption. SMTP accepts only local Mailpit at 127.0.0.1 port 1025.
+
+Test Step accepts nodes, edges, node_id, optional input_data and sample_outputs. HTTP, email and AI require confirm=true. Storage previews without inserting. The unsaved test context has its own budget. DRF limits tests to 20 per minute per user, including at most three AI tests per minute, using the configured cache. The default local cache is process-specific.
+
+Gemini 3.5 Flash-Lite uses the [Google standard text rates](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) of USD 0.30 per million input tokens and USD 2.50 per million output tokens including thinking. A run reserves an attempt and estimated cost before the request using prompt and schema bytes plus 2,048 tokens of margin and the configured output ceiling. Available SDK usage replaces the reservation, rounded upward to microdollars per call. Missing usage leaves a reservation, so estimates are not invoices. Other models require separate pricing. Extraction uses required nullable strings. Writing produces a draft for review.
 
 ---
 
@@ -2011,9 +2033,9 @@ Permanent failures include:
 | Attempt 2 | After approximately 2 seconds |
 | Attempt 3 | After approximately 4 seconds |
 
-Retry delays will be bounded by the remaining execution deadline.
+MAX_STEP_ATTEMPTS includes the initial attempt. On a temporary failure the worker atomically records the failed step, schedules the same run as retrying and releases ownership. The delay is 2 raised to the failed attempt number in seconds, extended for a longer valid Retry-After. The full delay must fit within the original deadline. Polling and competing work can increase elapsed time.
 
-Where applicable, valid Retry-After information will be respected within configured limits.
+HTTP GET, HEAD and OPTIONS may retry temporary transport failures and 408, 429, 500, 502, 503 or 504 responses. An explicitly configured outbound Idempotency-Key header uses a stable run and node identifier. No write destination has verified replay support. Automatic replay of HTTP writes and uncertain email submissions is blocked. Transient storage failures can retry after rollback. Temporary Gemini failures require another call and cost reservation within the persisted limits. Configuration and model output errors fail permanently.
 
 ### Retry Example
 
@@ -2070,11 +2092,7 @@ workflow_id + event_key
 
 The uniqueness constraint protects against concurrent duplicate requests.
 
-A payload hash may be used as a fallback when the caller does not provide an event identifier.
-
-Limitation:
-
-Two legitimate events with identical payloads may be treated as duplicates under hash-based deduplication. External systems should provide unique event identifiers whenever possible.
+Idempotency-Key takes precedence over a top-level event_id string. Use 1–128 ASCII letters, digits, dots, underscores, colons or hyphens. Without either identifier each delivery gets a new UUID. The SHA-256 digest covers sorted, compact UTF-8 JSON before display masking. Array order matters. With a matching key and hash the endpoint returns HTTP 200 and the original run's current status, even after activation changes or deactivation. Conflicts return 409. New work requires an active webhook version and returns 202. The workflow row lock serializes acceptance. A nested savepoint rolls back the new run on an event uniqueness conflict before reading the winning row.
 
 Webhook deduplication is scoped to a workflow rather than a specific workflow version.
 
@@ -2141,7 +2159,9 @@ flowchart TD
     I --> J["Persist Updated Checkpoint"]
 ```
 
-The worker will maintain a lease while executing a run.
+Each claim has a unique owner and a 60-second lease. Each step renews it, and a small heartbeat renews every 20 seconds during blocking calls until the deadline. Ownership and unexpired lease checks protect checkpoint, terminal and AI usage updates. A lost lease cannot undo an external effect.
+
+Each worker pass examines at most 25 expired or missing leases with one transaction per run. It rechecks status and lease under lock, compares the pinned graph, acceptance marker, step history, outputs and edge decisions, and marks any running attempt interrupted. Missing ownership or inconsistent checkpoints fail closed. Safe interrupted work returns to queued with its next attempt number. Interrupted attempts count toward the per-node limit. At most MAX_STEP_ATTEMPTS recoveries may requeue a run, including crashes before an attempt starts. Stored records must match their original workflow, node, collection and payload. The worker's --once mode performs this recovery pass, checks schedules and processes at most one eligible job.
 
 Before committing execution results, it must verify that it still owns the run.
 
@@ -2168,7 +2188,7 @@ The engine will:
 
 ## 22. Retry From Failed Step
 
-Users will be able to retry eligible failed workflow runs without rerunning previously completed steps.
+Run Details checks eligibility on the server. After confirmation, POST `/api/runs/{run_id}/retry/` locks the owner's run and checks it again. A successful request returns 202. A conflicting request returns 409 and another owner's ID returns 404.
 
 Implementation:
 
@@ -2182,7 +2202,9 @@ Implementation:
 8. Preserve earlier StepRun attempts.
 9. Continue execution using the existing checkpoint.
 
-A manual retry may receive a bounded new attempt and time allowance.
+There is one manual cycle per run. Only a transient failure at the end of the automatic cycle qualifies. With default settings the failed step can use attempts 4 through 6. A later node keeps its ordinary three attempts. The worker creates each attempt on resumption. The API increments retry_count once and honors any remaining Retry-After delay.
+
+The execution_state manual_retry pair records the node and previous attempt number. Replay checks compare the pinned graph, saved outputs, routing and pending order against StepRun history. Interruptions consume attempts and the run also has a recovery cap of MAX_STEP_ATTEMPTS. Uncertain HTTP writes and email submissions cannot be replayed. Older failures without evidence of a temporary failure remain ineligible.
 
 Cumulative AI usage must not reset.
 
@@ -2194,7 +2216,11 @@ Historical execution definitions must remain unchanged.
 
 ## 23. Execution and AI Spending Limits
 
-Proposed default limits:
+Phase 2 defaults follow. The deadline starts at first claim and survives retries and recovery. Heartbeats renew ownership only. The worker checks the deadline around actions and caps network timeouts by remaining time. DNS, multiple socket operations and blocking libraries can still delay return. A late external effect cannot be rolled back by a deadline check.
+
+The worker reserves one call and estimated cost before Gemini. Conditional database updates check ownership, lease, previous call count and cost. The reservation uses UTF-8 prompt and schema bytes as a conservative token estimate plus 2048 for overhead and the configured output cap. [Gemini 3.5 Flash-Lite standard pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite) is USD 0.30 per million text input tokens and USD 2.50 per million output tokens including thinking. Complete reported counts replace the estimate. Partial usage can increase it. Missing usage leaves the reservation in place. Estimates are rounded up to a microdollar and do not guarantee the provider bill.
+
+Migration `executions.0002_ai_test_budget` stores rolling reservations per owner across preview requests and processes. A locked row limits AI previews to the smaller of three and MAX_AI_CALLS in 60 seconds, subject to MAX_AI_COST. Previews keep the full reservation for that window even after failure. No extra service is required.
 
 | Limit | Value |
 |---|---:|
@@ -2285,6 +2311,10 @@ Encryption keys are stored in environment configuration, not in the database or 
 Credential values will be write-only through management APIs.
 
 ### 24.4 Secret Redaction
+
+Phase 2 keeps sanitized history separate from protected trigger input. When masking changes input, Fernet protects a copy bound to the run ID inside execution_state. Only local condition comparisons can resolve the original values. Both operands are masked in history. Other mappings reject masked references. HTTP credential echoes are scrubbed at the adapter boundary and never restored. The API returns selected run fields only. Older checkpoints without encrypted input continue with their available sanitized values.
+
+Keep FERNET_KEY and DJANGO_SECRET_KEY stable, backed up separately and outside source control. Key loss can prevent credential access or checkpoint validation. Plan re-encryption before rotation. Unknown secrets in ordinary text or transformed echoes may escape detection. Use credential references and avoid embedding secrets in workflows. External proxies must also suppress webhook paths.
 
 Sensitive values must not appear in:
 
@@ -2512,16 +2542,20 @@ The following API routes are proposed and will be finalized during implementatio
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | /api/webhooks/{token}/ | Receive webhook |
+| GET | /api/workflows/{id}/webhook-url/ | Retrieve the active webhook URL without caching |
+| GET | /api/workflows/{id}/schedule/ | Retrieve the owner's schedule status and occurrence times |
 | GET | /api/runs/ | List owned executions |
 | GET | /api/runs/{uuid}/ | Retrieve run and attempt details |
 | POST | /api/runs/{uuid}/retry/ | Retry eligible failed run |
 | GET | /api/records/ | List generated business records |
+| GET | /api/records/{id}/ | View one owned record |
 
 ### Credential APIs
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /api/credentials/ | List credential metadata |
+| GET | /api/credentials/{id}/ | Retrieve one owned credential's metadata |
 | POST | /api/credentials/ | Create encrypted credential |
 | PATCH | /api/credentials/{id}/ | Update credential |
 | DELETE | /api/credentials/{id}/ | Delete credential |
@@ -2680,6 +2714,10 @@ Expected evidence:
 Automated tests will verify engine behavior, API functionality, data integrity and security.
 
 ### 29.1 Reliability Tests
+
+PostgreSQL concurrency tests use separate sessions and synchronize the competing threads. The queue test holds the winning transaction open until the other claimant returns, which exercises SKIP LOCKED. The stale worker test waits for ownership transfer before attempting a write. The AI test makes both callers read the same remaining allowance before reserving it.
+
+Worker command tests use APITransactionTestCase because the command closes database connections on exit. An enclosing test transaction cannot survive that close on PostgreSQL. SQLite skips the nine PostgreSQL scenarios because it cannot verify these row locks. Run them only against a dedicated test cluster with a verified, unused test database name.
 
 | Test | Expected Result |
 |---|---|

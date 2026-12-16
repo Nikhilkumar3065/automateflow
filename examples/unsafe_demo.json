@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "name": "Start",
+      "config": {
+        "trigger_type": "manual",
+        "sample_data": {
+          "message": "Demo"
+        }
+      }
+    },
+    {
+      "id": "request",
+      "type": "http",
+      "name": "HTTP write",
+      "config": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8998/write",
+        "headers": {
+          "Idempotency-Key": "generate"
+        },
+        "timeout": 15
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_0",
+      "source": "start",
+      "target": "request"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "name": "Start",
+      "config": {
+        "trigger_type": "webhook"
+      }
+    },
+    {
+      "id": "contact",
+      "name": "contact",
+      "type": "storage",
+      "config": {
+        "collection": "reliability",
+        "data": {
+          "message": "{{start.message}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_0",
+      "source": "start",
+      "target": "contact"
+    }
+  ]
+}

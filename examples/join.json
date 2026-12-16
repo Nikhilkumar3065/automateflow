@@ -1,0 +1,87 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "name": "start",
+      "type": "trigger",
+      "config": {
+        "trigger_type": "manual",
+        "sample_data": {
+          "message": "sales"
+        }
+      }
+    },
+    {
+      "id": "decision",
+      "name": "decision",
+      "type": "condition",
+      "config": {
+        "operator": "equals",
+        "left": "{{start.message}}",
+        "right": "sales"
+      }
+    },
+    {
+      "id": "yes",
+      "name": "yes",
+      "type": "transform",
+      "config": {
+        "mapping": {
+          "label": "Sales",
+          "original": "{{start.message}}"
+        }
+      }
+    },
+    {
+      "id": "no",
+      "name": "no",
+      "type": "transform",
+      "config": {
+        "mapping": {
+          "label": "Support"
+        }
+      }
+    },
+    {
+      "id": "save",
+      "name": "save",
+      "type": "storage",
+      "config": {
+        "collection": "joined",
+        "data": {
+          "message": "{{start.message}}",
+          "selected": "{{decision.branch}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "source": "start",
+      "target": "decision"
+    },
+    {
+      "id": "e1",
+      "source": "decision",
+      "target": "yes",
+      "sourceHandle": "true"
+    },
+    {
+      "id": "e2",
+      "source": "decision",
+      "target": "no",
+      "sourceHandle": "false"
+    },
+    {
+      "id": "e3",
+      "source": "yes",
+      "target": "save"
+    },
+    {
+      "id": "e4",
+      "source": "no",
+      "target": "save"
+    }
+  ]
+}

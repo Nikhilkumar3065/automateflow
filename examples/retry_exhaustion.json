@@ -1,0 +1,66 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "type": "trigger",
+      "name": "Start",
+      "config": {
+        "trigger_type": "manual",
+        "sample_data": {
+          "message": "Demo"
+        }
+      }
+    },
+    {
+      "id": "request",
+      "type": "http",
+      "name": "HTTP exhaustion",
+      "config": {
+        "method": "GET",
+        "url": "http://127.0.0.1:8998/fail",
+        "headers": {
+          "Idempotency-Key": "generate"
+        },
+        "timeout": 15
+      }
+    },
+    {
+      "id": "transform",
+      "name": "Transform",
+      "type": "transform",
+      "config": {
+        "mapping": {
+          "message": "{{request.body.message}}"
+        }
+      }
+    },
+    {
+      "id": "finish",
+      "name": "finish",
+      "type": "storage",
+      "config": {
+        "collection": "reliability",
+        "data": {
+          "message": "{{transform.message}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_0",
+      "source": "start",
+      "target": "request"
+    },
+    {
+      "id": "edge_1",
+      "source": "request",
+      "target": "transform"
+    },
+    {
+      "id": "edge_2",
+      "source": "transform",
+      "target": "finish"
+    }
+  ]
+}

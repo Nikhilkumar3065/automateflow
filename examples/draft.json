@@ -1,0 +1,84 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "name": "start",
+      "type": "trigger",
+      "config": {
+        "trigger_type": "manual",
+        "sample_data": {
+          "message": "Demo Customer requests a product brochure. Email demo@example.test."
+        }
+      }
+    },
+    {
+      "id": "extractor",
+      "name": "extractor",
+      "type": "ai",
+      "config": {
+        "operation": "extract",
+        "input": "{{start.message}}",
+        "fields": [
+          "customer_name",
+          "email",
+          "phone"
+        ]
+      }
+    },
+    {
+      "id": "brief",
+      "name": "brief",
+      "type": "ai",
+      "config": {
+        "operation": "summarize",
+        "input": "Customer {{extractor.customer_name}}. {{start.message}}",
+        "instructions": "One sentence."
+      }
+    },
+    {
+      "id": "reply",
+      "name": "reply",
+      "type": "ai",
+      "config": {
+        "operation": "write",
+        "input": "{{brief.summary}}",
+        "instructions": "Ask which product model the customer wants information about. Only ask that question in a polite sentence. Do not mention email, delivery or attachments."
+      }
+    },
+    {
+      "id": "save",
+      "name": "save",
+      "type": "storage",
+      "config": {
+        "collection": "drafts",
+        "data": {
+          "email": "{{extractor.email}}",
+          "summary": "{{brief.summary}}",
+          "reply": "{{reply.text}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "source": "start",
+      "target": "extractor"
+    },
+    {
+      "id": "e1",
+      "source": "extractor",
+      "target": "brief"
+    },
+    {
+      "id": "e2",
+      "source": "brief",
+      "target": "reply"
+    },
+    {
+      "id": "e3",
+      "source": "reply",
+      "target": "save"
+    }
+  ]
+}
