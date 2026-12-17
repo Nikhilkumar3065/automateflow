@@ -6,7 +6,7 @@ from django.conf import settings
 from django.utils.crypto import salted_hmac
 
 from engine.graph import get_topological_order
-from engine.redactor import redact
+from engine.redactor import run_redact
 from engine.validator import validate_workflow
 from .models import WorkflowRun
 
@@ -77,8 +77,8 @@ def queue_run(flow, kind, data=OMITTED, scheduled_for=None):
     if data is OMITTED:
         data = config.get("sample_data")
     validate_input(data)
-    run = WorkflowRun(workflow=flow, version=version, trigger_type=kind,
-                      input_data=redact(data, flow.webhook_token), scheduled_for=scheduled_for)
+    run = WorkflowRun(workflow=flow, version=version, trigger_type=kind, scheduled_for=scheduled_for)
+    run.input_data = run_redact(run, data)
     run.execution_state = initial_state(run)
     if data != run.input_data:
         try:
@@ -95,7 +95,7 @@ def protected_input(run):
     try:
         raw = Fernet(settings.FERNET_KEY).decrypt(run.execution_state["protected_input"].encode())
         identity, data = json.loads(raw)
-        if identity == str(run.pk) and redact(data, run.workflow.webhook_token) == run.input_data:
+        if identity == str(run.pk) and run_redact(run, data) == run.input_data:
             return data
     except (InvalidToken, ValueError, TypeError, AttributeError):
         pass

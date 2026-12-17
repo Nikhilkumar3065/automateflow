@@ -10,10 +10,9 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from engine.data_mapper import resolve
 from engine.executor import retry_reason
 from engine.redactor import MASK
-from engine.schemas import REFERENCE, require
+from engine.schemas import require
 from engine.steps.ai import output_model
 from engine.validator import validate_workflow
 from executions.run_views import owned_runs, read_input
@@ -21,7 +20,9 @@ from executions.services import RunError
 from workflows.models import Workflow
 from workflows.views import append_version
 from . import service
+from .checks import check_intent, check_references
 from .models import FixProposal
+from .repairs import FIELDS, TYPE_ERRORS, numeric_operand, observed, patch
 
 
 def definition(version):
@@ -34,37 +35,10 @@ def validate(graph, user):
         raise ValueError(errors[0])
 
 
-def check_references(nodes):
-    known = {}
-    samples = {}
-    for node in nodes:
-        config = node["config"]
-        kind = node["type"]
-        if kind == "trigger" and config["trigger_type"] == "manual":
-            known[node["id"]] = config["sample_data"]
-            samples[node["id"]] = config["sample_data"]
-        elif kind == "transform":
-            known[node["id"]] = config["mapping"]
-        elif kind == "ai":
-            known[node["id"]] = output_model(config).model_fields
-        elif kind in ("condition", "storage", "email", "http"):
-            known[node["id"]] = {
-                "condition": ("result", "branch"), "storage": ("saved", "record_id", "collection"),
-                "email": ("sent", "recipient", "subject"), "http": ("status_code", "body"),
-            }[kind]
-    for node in nodes:
-        for match in REFERENCE.finditer(json.dumps(node["config"])):
-            source, field, *_ = match.group()[2:-2].split(".")
-            if source in known:
-                require(field in known[source], f"{source} outputs only {list(known[source])} directly.")
-            if source in samples:
-                try:
-                    resolve(match.group(), samples)
-                except RunError as exc:
-                    raise ValueError(str(exc)) from None
-
-
 def generation(answer, prompt, user, clean):
+    for question in answer["missing"]:
+        require(not re.search(r"(?i)\b(credentials?|api[ _-]?keys?|passwords?|access tokens?)\b", question),
+                "Ask about public service details only. Do not request credentials.")
     graph = {k: answer.pop(k) for k in ("name", "description", "nodes", "edges")}
     for node in graph["nodes"]:
         node["config"] = json.loads(node.pop("config_json"))
@@ -89,8 +63,55 @@ def generation(answer, prompt, user, clean):
         if kind == "ai":
             require("output_schema" not in config, "Omit output_schema.")
             output_model(config)
-    check_references(graph["nodes"])
+    check_references(graph)
+    check_intent(clean(prompt), graph["nodes"])
     return dict(answer, definition=graph)
+
+
+def label_nodes(context):
+    """Give canvas UUIDs distinct names before the normal UUID redaction."""
+    graph = context["definition"]
+    ids = {node["id"] for node in graph["nodes"]}
+    aliases = {}
+    for index, node in enumerate(graph["nodes"], 1):
+        key = node["id"]
+        if not re.fullmatch(r"(?i)[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", key):
+            continue
+        label = f"step_{index}"
+        while label in ids:
+            label += "_"
+        aliases[label] = key
+    if not aliases:
+        return context, aliases
+
+    # Replace only structural identifiers and references, never arbitrary input values.
+    context = deepcopy(context)
+    graph = context["definition"]
+    labels = {key: label for label, key in aliases.items()}
+
+    def references(value):
+        if isinstance(value, dict):
+            return {k: references(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [references(v) for v in value]
+        if isinstance(value, str):
+            for key, label in labels.items():
+                value = value.replace("{{" + key + ".", "{{" + label + ".")
+        return value
+
+    for node in graph["nodes"]:
+        node["id"] = labels.get(node["id"], node["id"])
+        node["config"] = references(node["config"])
+    for edge in graph["edges"]:
+        for field in ("source", "target"):
+            edge[field] = labels.get(edge[field], edge[field])
+    if "failed_node" in context:
+        context["failed_node"] = labels.get(context["failed_node"], context["failed_node"])
+        context["error"] = references(context["error"])
+        for attempt in context["attempts"]:
+            attempt["node"] = labels.get(attempt["node"], attempt["node"])
+            attempt["error"] = references(attempt["error"])
+    return context, aliases
 
 
 def evidence(run):
@@ -109,35 +130,6 @@ def evidence(run):
                 max_attempts=settings.MAX_STEP_ATTEMPTS, deadline=str(run.deadline_at),
                 recoveries=state.get("recovery_count", 0), recovery=state.get("last_recovery_reason"),
                 max_ai_calls=settings.MAX_AI_CALLS, max_cost=settings.MAX_AI_COST)
-
-
-def patch(run, original, replacement, user):
-    require(run.status == "failed" and not run.execution_state.get("temporary_failure")
-            and run.error_message == "Missing data reference: " + original,
-            "Only confirmed missing references can be repaired.")
-    old, new = REFERENCE.fullmatch(original), REFERENCE.fullmatch(replacement)
-    require(old and new and old[1] == new[1] and original != replacement,
-            "Choose an observed field from the same node.")
-    graph = deepcopy(definition(run.version))
-    node = next((n for n in graph["nodes"] if n["id"] == run.failed_node), None)
-    require(node and node["type"] in ("storage", "transform"), "Only data mappings can be repaired.")
-    field = "data" if node["type"] == "storage" else "mapping"
-    before = deepcopy(node["config"])
-
-    def replace(value):
-        if isinstance(value, dict):
-            return {k: replace(v) for k, v in value.items()}
-        if isinstance(value, list):
-            return [replace(v) for v in value]
-        return value.replace(original, replacement) if isinstance(value, str) else value
-
-    node["config"][field] = replace(before[field])
-    require(node["config"] != before, "No matching mapping.")
-    validate(graph, user)
-    outputs = {s.node_id: s.output_data for s in run.step_runs.filter(status="success")}
-    resolve(node["config"], outputs)
-    return graph, dict(node=node["id"], before=before, after=node["config"],
-                       connections_changed=False, validation="Valid")
 
 
 @transaction.atomic
@@ -183,7 +175,7 @@ class Copilot(APIView):
         except (TypeError, OverflowError, RecursionError, ValidationError, AttributeError):
             return Response({"detail": "Invalid request or response.", "usage": usage}, status=400)
 
-    def respond(self, user, data, usage):
+    def respond(self, user, data, usage, trace=None):
         clean = service.sanitizer(user)
 
         def ask(task, context, model):
@@ -196,8 +188,12 @@ class Copilot(APIView):
             for attempt in range(2):
                 try:
                     answer = ask("", context, service.Generation)
+                    if trace is not None:
+                        trace.append({"attempt": attempt + 1, "answer": deepcopy(answer)})
                     return generation(answer, prompt, user, clean)
                 except ValueError as exc:
+                    if trace is not None:
+                        trace.append({"attempt": attempt + 1, "validation_error": str(exc)[:500]})
                     if attempt:
                         raise
                     context["validation_error_to_correct"] = str(exc)[:500]
@@ -211,20 +207,40 @@ class Copilot(APIView):
             else:
                 graph, label = data.get("definition"), "Local draft"
                 validate(graph, user)
-            return dict(ask(service.EXPLAIN, {"selection": label, "definition": graph}, service.Answer),
+            context, _ = label_nodes({"selection": label, "definition": graph})
+            return dict(ask(service.EXPLAIN, context, service.Answer),
                         selection=label)
         run = get_object_or_404(owned_runs(user), pk=data.get("run_id"), status="failed")
         require(run.version.workflow_id == run.workflow_id, "Invalid pinned version.")
-        info = evidence(run)
+        info, aliases = label_nodes(evidence(run))
         if self.action == "explain-failure":
             return ask(service.FAILURE, info, service.Diagnosis)
-        if run.execution_state.get("temporary_failure") or not run.error_message.startswith("Missing data reference: "):
-            return {"explanation": "No safe mapping change identified. Check retry eligibility and the failure details."}
+        fallback = {"explanation": "No safe automatic change. Review the failed input and expected fields. "
+                                   "Check provider availability, permissions and limits before retrying."}
+        node = next((n for n in run.version.nodes if n["id"] == run.failed_node), None)
+        if run.execution_state.get("temporary_failure") or not node or node["type"] not in FIELDS:
+            return fallback
         require(run.workflow.versions.first() == run.version, "A newer draft already exists.")
-        answer = ask(service.FAILURE + service.FIX, info, service.Repair)
-        original, replacement = answer.pop("original"), answer.pop("replacement")
-        if not original and not replacement:
-            return answer
+        if run.error_message in TYPE_ERRORS:
+            original = numeric_operand(node, observed(run))
+            if not original:
+                return fallback
+            replacement = "integer"
+            answer = {"explanation": f"The {original} threshold is text but the other operand is numeric. "
+                                     "Use the same value as an integer and review both branches."}
+        elif run.error_message.startswith("Missing data reference: "):
+            if node["type"] == "http" and (node["config"]["method"] != "GET"
+                                           or "credential_id" in node["config"]):
+                return fallback
+            answer = ask(service.FAILURE + service.FIX, info, service.Repair)
+            original, replacement = answer.pop("original"), answer.pop("replacement")
+            for label, key in aliases.items():
+                original = original.replace("{{" + label + ".", "{{" + key + ".")
+                replacement = replacement.replace("{{" + label + ".", "{{" + key + ".")
+            if not original and not replacement:
+                return answer
+        else:
+            return fallback
         graph, diff = patch(run, original, replacement, user)
         proposal = FixProposal.objects.create(run=run, base=run.version, original=original, replacement=replacement)
         return dict(answer, base=run.version.version_number, proposal_id=proposal.pk,

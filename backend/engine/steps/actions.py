@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from executions.models import StoredRecord
 from executions.services import RunError, validate_input
-from engine.redactor import redact
+from engine.redactor import run_redact
 
 
 def remaining(run, limit):
@@ -48,7 +48,7 @@ def storage(config, run, key, preview):
         raise RunError("Use a collection name with letters, digits, underscores or hyphens.")
     data = config["data"]
     validate_input(data)
-    if redact(data, run.workflow.webhook_token) != data:
+    if run_redact(run, data) != data:
         raise RunError("Sensitive data cannot be stored.")
     if preview:
         return {"preview": True, "saved": False, "collection": name, "data": data}

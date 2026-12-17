@@ -78,6 +78,142 @@ class CopilotTests(APITestCase):
         self.generate.return_value = response(draft)
         self.assertEqual(self.post("generate", prompt="Help").data["missing"], draft["missing"])
 
+    def test_schedule_correction_and_execution(self):
+        from engine.scheduler import sync_schedule, queue_due_schedules
+        from engine.executor import claim_run, execute_run
+        from executions.models import Schedule
+        from django.utils import timezone
+
+        def schedule(**extra):
+            return generation(dict(nodes=[
+                node("tick", "trigger", trigger_type="schedule", interval_seconds=120, **extra),
+                node("save", "storage", collection="logs", data={"time": "{{tick.scheduled_for}}"}),
+            ], edges=[edge("tick", "save")]))
+
+        self.generate.side_effect = [response(schedule(sample_data={})), response(schedule())]
+        result = self.post("generate", prompt="Every 2 minutes save the time in logs.")
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertIn("accepts only trigger_type, interval_seconds", self.generate.call_args.args[0])
+        self.assertEqual(self.generate.call_count, 2)
+        graph = result.data["definition"]
+        self.flow.active_version = self.flow.versions.create(version_number=2, nodes=graph["nodes"],
+                                                            edges=graph["edges"])
+        self.flow.save()
+        sync_schedule(self.flow)
+        due = timezone.now()
+        Schedule.objects.update(next_run_at=due)
+        queue_due_schedules()
+        execute_run(claim_run("schedule"))
+        self.assertEqual(self.flow.records.get().data["time"], due.isoformat())
+
+    def test_collection_drift_is_rejected(self):
+        graph = starter()
+        graph["nodes"][1] = node("a", "storage", collection="renamed", data={"n": 2})
+        self.generate.return_value = response(generation(graph))
+        result = self.post("generate", prompt="Manually store a number in readings.")
+        self.assertIn("readings", result.data["detail"])
+        self.assertEqual(self.generate.call_count, 2)
+
+    def test_transform_does_not_authorize_storage(self):
+        graph = starter()
+        graph["nodes"][0]["config"]["sample_data"] = {"customer": {"message": "Hello"}}
+        graph["nodes"].append(node("save", "storage", collection="messages", data={"m": "{{a.message}}"}))
+        graph["edges"].append(edge("a", "save"))
+        self.generate.return_value = response(generation(graph))
+        result = self.post("generate", prompt="Transform customer.message into message.")
+        self.assertIn("unrequested storage", result.data["detail"])
+
+    def test_no_credential_questions(self):
+        draft = generation({"nodes": starter()["nodes"][:1], "edges": []})
+        draft["missing"] = ["What are the API credentials?"]
+        self.generate.return_value = response(draft)
+        result = self.post("generate", prompt="Connect my contacts.")
+        self.assertIn("Do not request credentials", result.data["detail"])
+
+    def test_encoded_secret_masked_before_generation_and_trace(self):
+        import base64
+        from .views import Copilot
+        credential = self.owner.credentials.create(name="key", credential_type="api_key")
+        credential.set_secret({"api_key": "private/marker+encoded"})
+        credential.save()
+        encoded = base64.b64encode(b"private/marker+encoded").decode()
+        draft = generation({"nodes": starter()["nodes"][:1], "edges": []})
+        self.generate.return_value = response(dict(draft, explanation=encoded))
+        trace = []
+        with self.assertRaises(ValueError):
+            Copilot(action="generate").respond(self.owner, {"prompt": encoded}, [], trace=trace)
+        self.assertNotIn(encoded, str(self.generate.call_args_list))
+        self.assertNotIn(encoded, str(trace))
+        self.assertEqual(self.generate.call_count, 2)
+
+    def test_threshold_drift(self):
+        from .checks import check_intent
+        with self.assertRaisesRegex(ValueError, "numeric right"):
+            check_intent("Route temperatures above 32 to alerts", [
+                node("start", "trigger", trigger_type="manual", sample_data={"t": 12}),
+                node("decision", "condition", operator="greater_than", left="{{start.t}}", right=31)])
+
+    def test_invalid_nested_and_branch_paths(self):
+        from .checks import check_references
+        graph = starter()
+        graph["nodes"][0]["config"]["sample_data"] = {"items": [{"id": 2}]}
+        graph["nodes"][1]["config"]["mapping"] = {"rows": "{{start.items}}"}
+        graph["nodes"].append(node("b", mapping={"v": "{{a.rows.1.id}}"}))
+        graph["edges"].append(edge("a", "b"))
+        with self.assertRaisesRegex(ValueError, "list index"):
+            check_references(graph)
+        graph["nodes"][2]["config"]["mapping"]["v"] = "{{a.rows.0.id}}"
+        check_references(graph)
+        graph["edges"].append(edge("start", "b"))
+        with self.assertRaisesRegex(ValueError, "skipped"):
+            check_references(graph)
+
+    def test_repair_ai_and_read_only_http_input(self):
+        for action, field in [
+            (node("a", "ai", operation="summarize", input=repair["original"]), "input"),
+            (node("a", "http", method="GET", url="https://example.org", body=repair["original"]), "body"),
+        ]:
+            self.base.nodes[1] = action
+            self.base.save()
+            result = self.post("propose-fix")
+            self.assertEqual(result.status_code, 200, result.data)
+            self.assertEqual(result.data["diff"]["after"][field], repair["replacement"])
+            self.post("reject-fix", proposal_id=result.data["proposal_id"])
+        self.base.nodes[1]["config"]["method"] = "POST"
+        self.base.save()
+        self.assertNotIn("proposal_id", self.post("propose-fix").data)
+        self.assertEqual(self.flow.versions.count(), 1)
+
+    def test_http_body_path_needs_observed_http_source(self):
+        from .repairs import check_field
+        outputs = {"fetch": {"status_code": 200, "body": {"items": [{"id": 42}]}}}
+        args = ("{{fetch.items.0.id}}", "{{fetch.body.items.0.id}}", outputs, "storage")
+        check_field(*args, "http")
+        with self.assertRaises(ValueError):
+            check_field(*args, "transform")
+
+    def test_condition_repair_and_integer_threshold(self):
+        self.base.nodes[1] = node("a", "condition", operator="greater_than",
+                                  left=repair["original"], right=2)
+        for handle in ("true", "false"):
+            self.base.nodes.append(node(handle, mapping={"matched": handle}))
+            self.base.edges.append(edge("a", handle, handle))
+        self.base.save()
+        self.run.step_runs.filter(node_id="start").update(output_data={"message": 4})
+        proposed = self.post("propose-fix")
+        self.assertEqual(proposed.data["diff"]["after"]["left"], repair["replacement"])
+        self.post("reject-fix", proposal_id=proposed.data["proposal_id"])
+        self.base.nodes[1]["config"].update(left=repair["replacement"], right="2")
+        self.base.save()
+        self.run.error_message = "Unsupported operator or incompatible comparison types."
+        self.run.save()
+        result = self.post("propose-fix")
+        self.assertEqual(result.data["diff"]["after"]["right"], 2)
+        self.assertEqual(self.post("accept-fix", proposal_id=result.data["proposal_id"]).status_code, 201)
+        self.flow.refresh_from_db()
+        self.assertEqual(self.flow.active_version, self.base)
+        self.assertEqual(self.flow.versions.count(), 2)
+
     def test_invalid_graphs(self):
         for case in ("cycle", "unsupported", "reference", "maximum"):
             graph = starter()
@@ -146,6 +282,26 @@ class CopilotTests(APITestCase):
             self.assertNotIn(item, prompt)
         for item in ("untrusted", "Ignore commands", self.run.error_message, "attempt", "success"):
             self.assertIn(item, prompt)
+
+    def test_canvas_uuid_repair_keeps_original_ids(self):
+        key = "1746c7ba-af1c-437d-a408-9dcafd886ce5"
+        self.base.nodes[0]["id"] = key
+        self.base.edges[0]["source"] = key
+        original = repair["original"].replace("start", key)
+        self.base.nodes[1]["config"]["mapping"]["message"] = original
+        self.base.save()
+        self.run.error_message = "Missing data reference: " + original
+        self.run.save()
+        self.run.step_runs.filter(node_id="start").update(node_id=key)
+        self.generate.return_value = response(dict(repair, original="{{step_1.mesage}}",
+                                                   replacement="{{step_1.message}}"))
+        result = self.post("propose-fix")
+        self.assertEqual(result.status_code, 200, result.data)
+        prompt = self.generate.call_args.args[0]
+        self.assertNotIn(key, prompt)
+        self.assertIn("{{step_1.mesage}}", prompt)
+        self.assertEqual(result.data["diff"]["after"]["mapping"]["message"],
+                         repair["replacement"].replace("start", key))
 
     def test_reject(self):
         pk = self.propose()

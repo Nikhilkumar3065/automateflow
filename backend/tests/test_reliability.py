@@ -363,6 +363,39 @@ class ReliabilityTests(APITestCase):
     def webhook(self):
         self.activate(self.save, trigger=node("start", "trigger", trigger_type="webhook"))
 
+    def test_unkeyed_duplicate_and_owner_isolation(self):
+        self.webhook()
+        first = self.hook({"n": 1, "other": False}, None)
+        self.work(WorkflowRun.objects.get())
+        duplicate = self.hook({"other": False, "n": 1}, None)
+        self.assertEqual(duplicate.status_code, 200)
+        self.assertEqual(first.data["run_id"], duplicate.data["run_id"])
+        self.assertEqual(self.flow.records.count(), 1)
+        for key in ("distinct-1", "distinct-2"):
+            self.assertEqual(self.hook({"n": 1, "other": False}, key).status_code, 202)
+        self.flow = Workflow.objects.create(owner=User.objects.create(username="another"), name="Another")
+        self.webhook()
+        self.assertEqual(self.hook({"n": 1, "other": False}, None).status_code, 202)
+
+    @override_settings(MAX_RUN_SECONDS=1)
+    def test_initial_queue_delay_counts_against_deadline(self):
+        run = self.queue(self.save)
+        WorkflowRun.objects.filter(pk=run.pk).update(created_at=timezone.now() - timedelta(seconds=2))
+        self.work(run)
+        self.assertEqual(run.status, "failed")
+        self.assertIn("deadline", run.error_message)
+        self.assertFalse(run.records.exists())
+
+    @patch("engine.executor.http", side_effect=TemporaryError("Unavailable", retry_after=30))
+    def test_unrelated_work_during_backoff(self, http):
+        waiting = self.queue(self.http)
+        self.work(waiting)
+        self.assertEqual(waiting.status, "retrying")
+        other = self.queue(self.save)
+        self.work(other)
+        self.assertEqual(other.records.count(), 1)
+        self.assertIsNone(claim_run("waiting"))
+
     def test_duplicate_and_conflict(self):
         self.webhook()
         first = self.hook({"n": 5, "x": 1})
@@ -398,8 +431,13 @@ class ReliabilityTests(APITestCase):
         self.flow = Workflow.objects.create(owner=self.user, name="second")
         self.webhook()
         self.assertEqual(self.hook({}, "one").status_code, 202)
-        self.hook({}, None)
-        self.hook({}, None)
+        first = self.hook({}, None)
+        self.assertEqual(first.status_code, 202)
+        self.assertEqual(self.hook({}, None).data["run_id"], first.data["run_id"])
+        self.assertEqual(WebhookEvent.objects.count(), 3)
+        WebhookEvent.objects.filter(run_id=first.data["run_id"]).update(
+            received_at=timezone.now() - timedelta(seconds=61))
+        self.assertEqual(self.hook({}, None).status_code, 202)
         self.assertEqual(WebhookEvent.objects.count(), 4)
 
     def test_payload_id_and_header_priority(self):

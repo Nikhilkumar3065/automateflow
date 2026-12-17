@@ -1,0 +1,63 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "name": "start",
+      "type": "trigger",
+      "config": {
+        "trigger_type": "schedule",
+        "interval_seconds": 60
+      }
+    },
+    {
+      "id": "fetch",
+      "name": "fetch",
+      "type": "http",
+      "config": {
+        "method": "GET",
+        "url": "https://jsonplaceholder.typicode.com/todos/1",
+        "timeout": 10
+      }
+    },
+    {
+      "id": "reshape",
+      "name": "reshape",
+      "type": "transform",
+      "config": {
+        "mapping": {
+          "title": "{{fetch.body.title}}",
+          "done": "{{fetch.body.completed}}"
+        }
+      }
+    },
+    {
+      "id": "save",
+      "name": "save",
+      "type": "storage",
+      "config": {
+        "collection": "tasks",
+        "data": {
+          "title": "{{reshape.title}}",
+          "done": "{{reshape.done}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "source": "start",
+      "target": "fetch"
+    },
+    {
+      "id": "e1",
+      "source": "fetch",
+      "target": "reshape"
+    },
+    {
+      "id": "e2",
+      "source": "reshape",
+      "target": "save"
+    }
+  ]
+}

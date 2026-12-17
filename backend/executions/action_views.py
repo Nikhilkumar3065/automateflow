@@ -9,7 +9,7 @@ from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from engine.executor import check_deadline, prepare, process_node
-from engine.redactor import redact
+from engine.redactor import redact, run_redact
 from engine.schemas import FIELDS, validate_node_config
 from engine.validator import valid_id
 from workflows.models import Workflow
@@ -127,14 +127,14 @@ class TestStep(APIView):
                     outputs = {**outputs, item["id"]: sample}
                     if item["id"] == node["id"]:
                         run.input_data = sample
-            resolved = prepare(node, redact(outputs, flow.webhook_token), [], run)
+            resolved = prepare(node, run_redact(run, outputs), [], run)
             if kind == "ai":
                 reserve_preview(resolved, run)
             result["input"] = resolved
             output = process_node(node, resolved, run, preview=True)
             check_deadline(run)
             validate_input(output)
-            result.update(status="success", output=output)
+            result.update(status="success", output=run_redact(run, output))
         except RunError as exc:
             result["error"] = str(exc)
         except Exception:
@@ -142,7 +142,8 @@ class TestStep(APIView):
         result["duration_ms"] = int((monotonic() - started) * 1000)
         if run.ai_calls:
             result["usage"] = usage(run)
-        return Response(redact(result, flow.webhook_token), status=200 if result["status"] == "success" else 400)
+        return Response(redact(result, flow.webhook_token, getattr(run, "_mask_values", ())),
+                        status=200 if result["status"] == "success" else 400)
 
 
 def usage(run):

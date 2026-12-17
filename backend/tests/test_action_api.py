@@ -71,6 +71,39 @@ class ActionTests(APITestCase):
             "node_id": "a", **extra,
         }, format="json")
 
+    def test_owner_secret_in_samples_and_runtime(self):
+        import base64
+        from urllib.parse import quote
+        value = "synthetic/value+key"
+        self.secret["secret"]["api_key"] = value
+        self.create()
+        self.flow.active_version = self.flow.versions.create(version_number=1, nodes=[self.start])
+        self.flow.is_active = True
+        self.flow.save()
+        for text in (value, quote(value, safe=""), base64.b64encode(value.encode()).decode()):
+            response = self.step(node("a", mapping={"value": "{{start.x}}"}), input_data={"x": text})
+            self.assertNotIn(text, str(response.data))
+            run = queue_run(self.flow, "manual", {"x": text})
+            execute_run(claim_run("worker"))
+            run.refresh_from_db()
+            self.assertEqual(run.input_data["x"], "[REDACTED]")
+            self.assertEqual(run.status, "success")
+            self.assertNotIn(text, str(run.output_data))
+            self.assertNotIn(text, str(self.client.get(f"/api/runs/{run.pk}/").data))
+
+    def test_empty_credential_cannot_authenticate_or_hide_another_secret(self):
+        from engine.steps.http import credentials
+        from engine.validator import validate_workflow
+        from executions.services import RunError
+        empty = Credential.objects.create(owner=self.owner, name="Empty", credential_type="api_key")
+        self.create()
+        with self.assertRaises(RunError):
+            credentials(empty.pk, self.owner)
+        graph = {"nodes": [self.start], "edges": []}
+        self.assertEqual(validate_workflow(graph, self.owner), [])
+        self.start["config"]["sample_data"]["text"] = "private-value"
+        self.assertTrue(validate_workflow(graph, self.owner))
+
     def test_draft_only(self):
         result = self.step(node("a", mapping={"n": "{{start.x}}"}), sample_outputs={"start": {"x": False}})
         self.assertIs(result.data["output"]["n"], False)

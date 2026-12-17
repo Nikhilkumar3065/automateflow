@@ -8,7 +8,7 @@ from django.utils import timezone
 from executions.models import WorkflowRun, StepRun
 from executions.services import RunError, TemporaryError, check_version, initial_state, validate_input, protected_input
 from .retry import retry_time, cycle_start, check_replay
-from .redactor import redact
+from .redactor import redact, run_redact
 from .data_mapper import resolve
 from .schemas import validate_node_config
 from .steps.actions import condition, email, storage
@@ -38,7 +38,7 @@ def claim_run(worker_id):
     started = run.started_at or now
     changed = WorkflowRun.objects.filter(pk=run.pk, status=run.status, next_attempt_at__lte=now).update(
         status="running", worker_id=worker_id, started_at=started,
-        deadline_at=run.deadline_at or started + timedelta(seconds=settings.MAX_RUN_SECONDS),
+        deadline_at=run.deadline_at or run.created_at + timedelta(seconds=settings.MAX_RUN_SECONDS),
         lease_expires_at=now + LEASE, updated_at=now,
     )
     if changed:
@@ -90,7 +90,7 @@ def prepare(node, outputs, skipped, run):
         outputs = {**outputs, trigger: protected_input(run)}
     data = resolve(node["config"], outputs, skipped)
     validate_input(data)
-    if node["type"] != "condition" and redact(data, run.workflow.webhook_token) != data:
+    if node["type"] != "condition" and run_redact(run, data) != data:
         raise RunError("Sensitive input cannot be passed to this action.")
     try:
         validate_node_config(node["type"], data, (), run.workflow.owner, resolved=True)
@@ -127,7 +127,7 @@ def checkpoint(run, state, node, step, output, skipped):
         output = process_node(node, step.input_data, run)
     check_deadline(run)
     validate_input(output)
-    safe = redact(output, run.workflow.webhook_token)
+    safe = run_redact(run, output)
     if skipped:
         state["skipped_nodes"].append(key)
     else:
@@ -323,7 +323,7 @@ def execute_run(run):
             output = {}
             if not skipped:
                 data = prepare(node, state["outputs"], state["skipped_nodes"], run)
-                step.input_data = redact(data, run.workflow.webhook_token)
+                step.input_data = run_redact(run, data)
                 if node["type"] == "condition" and "protected_input" in state:
                     step.input_data = {"operator": data["operator"], "left": "[REDACTED]"}
                     if "right" in data:

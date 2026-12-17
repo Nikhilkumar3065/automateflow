@@ -1,303 +1,1250 @@
+# AutomateFlow — Evaluation and Verification Report
 
-# AutomateFlow – Evaluation Report
+## 1. Project Overview
 
-## 1. Project Information
+AutomateFlow is an AI-powered visual workflow automation platform that allows users to create, configure, execute and manage automated workflows through a drag-and-drop interface.
 
-- Project: AutomateFlow
-- AI Model: gemini-3.5-flash-lite
-- AI Provider: Google Gemini
-- AI API: Interactions API
-- Backend: Django and Django REST Framework
-- Frontend: React and Vite
-- Database: Neon PostgreSQL
-- Evaluation Date: December 15, 2026
+The application combines a custom Python workflow execution engine with an AI Copilot powered by Google Gemini. Users can manually construct workflows or generate workflow definitions using natural-language instructions.
 
-## 2. Phase 1 – Foundation Evaluation
+The system supports persistent background execution, conditional branching, data transformation, external API integration, email delivery, record storage, automatic retries, execution recovery and human-approved AI corrections.
 
-### Automated Tests
+AutomateFlow was developed without embedding existing workflow automation engines such as n8n, Zapier, Make or Node-RED.
 
-| Test Category | Total | Passed | Failed |
+## 2. Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core programming language and execution engine |
+| Django | Backend application and business logic |
+| Django REST Framework | REST APIs and authentication |
+| React | Frontend interface |
+| Vite | Frontend development and production build |
+| React Flow (@xyflow/react) | Visual workflow canvas |
+| PostgreSQL | Primary application database |
+| Neon | Hosted PostgreSQL database |
+| SQLite | Isolated development and regression testing |
+| Google Gemini | AI actions and workflow Copilot |
+| Gemini Interactions API | Structured AI communication |
+| gemini-3.5-flash-lite | AI model used throughout the application |
+| Pydantic | Structured AI response validation |
+| Fernet | Credential and protected runtime data encryption |
+| Requests | External HTTP communication |
+| Mailpit | Safe local email testing |
+| Git and GitHub | Version control and source code management |
+
+## 3. Implemented Functionality
+
+### 3.1 Authentication and User Management
+
+- User registration, login and logout.
+- Token-based API authentication.
+- Protected frontend routes.
+- Authenticated backend endpoints.
+- User-specific workflow management.
+- Ownership validation for workflows, executions, versions, records, credentials and AI fix proposals.
+- Prevention of unauthorized cross-user access.
+- Dashboard displaying workflow and execution statistics.
+
+### 3.2 Visual Workflow Editor
+
+The application provides a React Flow-based visual workflow editor.
+
+Implemented functionality includes:
+
+- Drag-and-drop workflow creation.
+- Click-to-add node functionality.
+- Node selection and repositioning.
+- Visual connections between nodes.
+- Input and output connection handles.
+- Node and edge deletion.
+- Canvas zoom, pan and fit-view controls.
+- Selected-node configuration panel.
+- Node configuration indicators.
+- Conditional true and false connections.
+- Support for branching and joining workflow paths.
+- Duplicate connection prevention.
+- Self-connection prevention.
+- Cycle detection.
+- Persistent node positions.
+- Automatic positioning of older workflow definitions.
+- Unsaved-change warnings.
+- Advanced JSON editor for manual definition editing.
+- Backend validation before saving and activation.
+
+All visual workflows are converted into structured node and edge definitions consumed by the custom Python execution engine.
+
+### 3.3 Workflow Triggers
+
+| Trigger | Implementation |
+|---|---|
+| Manual Trigger | Starts a workflow using user-provided or configured sample input |
+| Webhook Trigger | Starts a workflow when an external HTTP request reaches its unique webhook endpoint |
+| Schedule Trigger | Automatically starts workflows according to a configured interval |
+
+All three trigger types were implemented and verified.
+
+The scheduler uses persistent database state to track scheduled executions and prevent duplicate scheduled occurrences.
+
+### 3.4 Workflow Action Nodes
+
+Six action node types are supported.
+
+| Action | Functionality |
+|---|---|
+| HTTP Request | Communicates with external HTTP APIs |
+| Send Email | Sends test emails through local Mailpit |
+| Save Record | Stores structured workflow data in database collections |
+| Condition | Evaluates expressions and selects true or false execution paths |
+| Transform | Maps and transforms data from previous workflow outputs |
+| AI Action | Performs structured AI classification, extraction, summarization and writing |
+
+HTTP actions support request methods, URLs, headers, request bodies, credentials and configurable timeouts.
+
+Storage actions create records that can be viewed through the application's Records page.
+
+Condition nodes support equality, inequality, numerical comparisons, containment and empty-value checks.
+
+### 3.5 AI Action Operations
+
+The AI Action node supports four operations.
+
+| Operation | Purpose |
+|---|---|
+| Classify | Assigns input text to one of the configured categories |
+| Extract | Extracts requested structured fields from input text |
+| Summarize | Produces a concise summary of supplied information |
+| Write | Generates text based on user-provided instructions |
+
+Gemini responses are validated using structured schemas and Pydantic.
+
+The application records available token usage, execution duration and estimated AI cost.
+
+All four AI operations were verified through automated tests and live Gemini integrations.
+
+### 3.6 Data Mapping and Visual Data Picker
+
+Workflow nodes can consume outputs generated by upstream nodes.
+
+Example reference:
+
+`{{start.message}}`
+
+Implemented functionality:
+
+- References to previous node outputs.
+- Nested dictionary references.
+- List index references.
+- Typed references that preserve numerical and boolean values.
+- Embedded string references.
+- Visual selection of upstream output fields.
+- Observed sample outputs from individual node tests.
+- Expected output fields based on known schemas.
+- Exclusion of current and downstream nodes.
+- Branch-dependent availability warnings.
+- Missing-reference error handling.
+- Protection against references to unavailable or skipped outputs.
+- Automatic invalidation of stale test outputs.
+
+The visual data picker removes the requirement for users to manually understand or type complex reference paths.
+
+### 3.7 Individual Node Testing
+
+Users can test individual nodes directly from the visual editor.
+
+The testing interface displays:
+
+- Execution status.
+- Resolved input.
+- Sanitized output.
+- Execution duration.
+- Error details.
+- Applicable AI token usage.
+- Estimated AI spending.
+
+HTTP, email and AI testing preserve confirmation requirements and existing safety restrictions.
+
+Storage node testing is preview-only and does not create permanent stored records.
+
+Individual node testing does not execute the complete workflow or modify its active version.
+
+### 3.8 Workflow Version Management
+
+Implemented functionality:
+
+- Immutable workflow versions.
+- Sequential version numbering.
+- Version change summaries.
+- Historical version inspection.
+- Draft version creation.
+- Undo and restoration.
+- Workflow activation and deactivation.
+- Separate latest and active version indicators.
+- Preservation of node positions and configurations.
+- Execution pinned to the accepted workflow version.
+
+Restoring an older version creates a new draft rather than modifying historical versions.
+
+Saving a draft does not automatically change the active workflow.
+
+## 4. Custom Workflow Execution Engine
+
+AutomateFlow uses a custom Python execution engine responsible for processing workflow definitions.
+
+The engine:
+
+- Validates workflow structure.
+- Detects circular dependencies.
+- Determines executable nodes.
+- Resolves runtime data references.
+- Executes action handlers.
+- Evaluates condition branches.
+- Tracks completed, skipped and failed nodes.
+- Processes joins after incoming paths are resolved.
+- Persists execution checkpoints.
+- Records individual execution attempts.
+- Enforces execution limits.
+- Continues eligible interrupted executions.
+
+The engine operates independently of the React Flow frontend.
+
+Normal workflow execution is performed by a separate background worker using persistent database-backed execution records.
+
+### 4.1 Execution Lifecycle
+
+```text
+Workflow Trigger
+       |
+       v
+Create Persistent WorkflowRun
+       |
+       v
+Background Worker Claims Run
+       |
+       v
+Load Pinned Workflow Version
+       |
+       v
+Execute Eligible Nodes
+       |
+       v
+Resolve Inputs and Save Outputs
+       |
+       v
+Persist Execution Checkpoint
+       |
+       v
+Continue Remaining Nodes
+       |
+       v
+Success or Failure
+```
+
+### 4.2 Execution States
+
+The application supports the following execution states:
+
+- Queued.
+- Running.
+- Retrying.
+- Success.
+- Failed.
+
+Individual step attempts additionally record interrupted and skipped states.
+
+## 5. Reliability and Recovery
+
+### 5.1 Automatic Retry and Exponential Backoff
+
+Temporary failures are classified separately from permanent failures.
+
+Eligible temporary HTTP failures, provider failures and recoverable operations can be retried automatically.
+
+The default retry policy permits three total attempts.
+
+| Attempt | Result in Demonstration | Retry Delay |
+|---|---|---|
+| Attempt 1 | HTTP 503 | 2 seconds |
+| Attempt 2 | HTTP 503 | 4 seconds |
+| Attempt 3 | HTTP 200 | Execution continues |
+
+Retries are persisted in the database using scheduled retry timestamps.
+
+The worker releases ownership during backoff, allowing other workflows to execute.
+
+Actual controlled HTTP integration testing confirmed that an endpoint failed twice and succeeded on the third attempt.
+
+Previously successful nodes were not executed again.
+
+Retry exhaustion testing confirmed that an unsuccessful operation stops after its configured maximum attempts.
+
+### 5.2 Manual Retry from Failed Step
+
+Users can manually retry eligible failed workflows using the Retry from Failed Step functionality.
+
+Manual retry preserves:
+
+- Original workflow run ID.
+- Pinned workflow version.
+- Completed nodes.
+- Previous successful outputs.
+- Historical step attempts.
+- Branch decisions.
+- Original execution deadline.
+- Cumulative AI usage and spending.
+
+One additional manual retry cycle permits up to three further attempts for an eligible failed operation.
+
+Expired, unsafe or corrupted executions are rejected.
+
+Actual integration testing confirmed successful manual recovery after the controlled HTTP endpoint became available.
+
+### 5.3 Webhook Idempotency
+
+Webhook duplicate prevention uses event identifiers, normalized JSON payloads and SHA-256 payload hashes.
+
+The application supports the `Idempotency-Key` HTTP header and applicable event identifiers.
+
+Verified behavior:
+
+| Request | Expected Response |
+|---|---|
+| First event | HTTP 202 Accepted |
+| Identical event with same key | HTTP 200 OK |
+| Different payload with same key | HTTP 409 Conflict |
+
+Actual integration testing confirmed that duplicate webhook delivery created:
+
+- One WorkflowRun.
+- One WebhookEvent.
+- One StoredRecord.
+
+Both accepted requests returned the same original run ID.
+
+Without a header or event_id, the first accepted canonical payload starts a 60-second window for that workflow. Later matches return the original run without extending the window. An existing WebhookEvent stores the digest and receipt time. Internal keys begin with !, which explicit identifiers cannot use. Two intentional identical events cannot be distinguished from retries in this window. Give them distinct explicit identifiers.
+
+The workflow row lock serializes concurrent PostgreSQL receipts. A duplicate returned 200 after a real worker restart. The window expiry test advanced receipt age to 61 seconds. The existing key-scope test now checks the duplicate inside the window and the separate fourth event after expiry. A five-thread file-backed SQLite check sent 24 unkeyed deliveries for six payloads alongside six manual runs. Six webhook and six manual records were stored, with 18 duplicate responses.
+
+### 5.4 Worker Restart Recovery
+
+The background worker uses database-backed ownership leases and heartbeat renewal.
+
+Implemented recovery behavior:
+
+- Detect abandoned executions.
+- Detect expired worker leases.
+- Validate persisted checkpoints.
+- Mark interrupted attempts.
+- Resume eligible unfinished operations.
+- Preserve completed steps.
+- Preserve workflow versions and branch decisions.
+- Preserve execution deadlines and AI accounting.
+- Prevent stale workers from overwriting recovered results.
+- Bound recovery attempts.
+
+Actual worker process interruption testing was performed.
+
+Verified execution sequence:
+
+```text
+Manual Trigger       -> Success
+Initial Storage      -> Success
+HTTP GET Attempt 1   -> Interrupted
+Worker Restart
+HTTP GET Attempt 2   -> Success
+Transform            -> Success
+Final Storage        -> Success
+```
+
+The initial storage operation was not duplicated.
+
+The original execution completed successfully after recovery.
+
+### 5.5 External Side-Effect Protection
+
+Unsafe external operations are not blindly repeated after uncertain completion.
+
+This includes:
+
+- HTTP POST.
+- HTTP PATCH.
+- HTTP PUT.
+- HTTP DELETE.
+- Uncertain SMTP submissions.
+
+A controlled HTTP POST interruption test confirmed that the external endpoint received only one request and automatic replay was blocked.
+
+Storage operations use database uniqueness constraints and transactional checkpoint handling to prevent duplicate records.
+
+### 5.6 Continuous Worker Operation
+
+A continuous-worker functional test verified:
+
+- Processing queued workflows.
+- Persistent automatic retries.
+- Unrelated execution during another workflow's backoff.
+- Scheduled workflow acceptance.
+- Recovery after permanent workflow failures.
+- Clean worker shutdown.
+
+The recorded continuous-worker test processed eight logical workflow runs and twelve worker claims, including four successful scheduled runs.
+
+## 6. AI Copilot
+
+The AI Copilot uses `gemini-3.5-flash-lite` through the Gemini Interactions API.
+
+### 6.1 Workflow Generation
+
+Users describe a workflow using natural-language instructions.
+
+The Copilot generates:
+
+- Workflow name and description.
+- Trigger nodes.
+- Action nodes.
+- Node configurations.
+- Connections.
+- Data references.
+- Assumptions.
+- Warnings.
+- Workflow explanations.
+
+Generated definitions are validated by the existing backend workflow validator.
+
+Invalid generated definitions can receive one bounded automatic correction attempt.
+
+AI-generated workflows remain editable drafts until explicitly saved and activated by the user.
+
+Actual Gemini-generated workflows were applied to the visual canvas, validated, saved, activated and executed successfully.
+
+### 6.2 Workflow Explanation
+
+The Copilot explains:
+
+- Workflow triggers.
+- Node responsibilities.
+- Data flow.
+- Transformations.
+- Conditional branches.
+- External actions.
+- Expected storage behavior.
+- Assumptions and limitations.
+
+Live manual verification successfully explained the following workflow:
+
+```text
+Manual Trigger -> Transform -> Save Record
+```
+
+Gemini correctly identified the customer input fields, their transformation and the destination storage collection.
+
+The explanation operation does not modify workflow definitions.
+
+### 6.3 Failure Explanation
+
+Failed execution details can be analyzed using Gemini.
+
+The Copilot receives sanitized execution evidence, including:
+
+- Failed node.
+- Pinned workflow version.
+- Error information.
+- Available step inputs and outputs.
+- Historical attempts.
+- Completed and skipped nodes.
+
+It produces explanations describing the failure, likely cause and suitable corrective actions.
+
+A genuine missing-reference failure was successfully diagnosed during live Gemini verification.
+
+### 6.4 AI-Proposed Fixes
+
+Gemini generates proposed workflow corrections based on actual execution evidence.
+
+Verified correction:
+
+Original reference:
+
+`{{start.mesage}}`
+
+Corrected reference:
+
+`{{start.message}}`
+
+The proposed definition is validated before acceptance.
+
+Proposals can correct confirmed missing references in Transform mappings, Storage data, Condition operands, AI input and an unauthenticated GET body. The server checks the same source and observed keys. It can remove an erroneous output segment or insert the body segment for observed HTTP results. A failed comparison of a numeric value and a quoted integer can receive a deterministic conversion proposal that preserves the threshold. The UI shows the before and after configuration.
+
+Both proposal and acceptance validate the entire graph and resolved affected configuration. No changes to destinations, methods, authentication, AI operations, operators or limits are permitted. Missing business intent, ambiguous fields, service errors and unsafe writes require manual review. No external call is replayed by accepting a fix.
+
+### 6.5 Human Approval
+
+AI-generated fixes require explicit human approval.
+
+Accepting a fix:
+
+- Creates a new immutable draft.
+- Preserves the active version.
+- Preserves historical versions.
+- Preserves failed execution records.
+- Prevents duplicate acceptance.
+
+Rejecting a fix:
+
+- Leaves the workflow unchanged.
+- Creates no new version.
+- Prevents subsequent acceptance of the rejected proposal.
+
+Actual Gemini verification confirmed that rejecting a proposal preserved Version 1 and accepting another proposal created exactly one Version 2 draft.
+
+Repeated acceptance returned HTTP 409.
+
+After manual activation, the corrected workflow executed successfully.
+
+## 7. Security Evaluation
+
+### 7.1 Credential Protection
+
+Application credentials are encrypted using Fernet.
+
+Implemented protections include:
+
+- Encrypted credential storage.
+- Owner-authorized credential access.
+- Credential metadata-only API responses.
+- Runtime ownership validation.
+- Protection against deleting referenced credentials.
+- Safe credential replacement.
+- Protection against plaintext credential exposure.
+
+### 7.2 Secret Redaction
+
+Sensitive data is protected across execution records, API responses and application logs.
+
+Redaction covers recognized sensitive fields and known credential values, including:
+
+- API keys.
+- Passwords.
+- Bearer tokens.
+- Authorization headers.
+- Basic authentication values.
+- Cookies and authentication signatures.
+- Webhook tokens.
+- Encoded credential values.
+- Sensitive HTTP response content.
+
+Actual controlled HTTP echo testing confirmed that known credential values were masked before appearing in execution history.
+
+Protected runtime checkpoint data uses Fernet encryption where applicable.
+
+Incorrect encryption keys cause safe execution failure.
+
+### 7.3 HTTP Security
+
+HTTP requests enforce server-side request forgery protections.
+
+Implemented controls include:
+
+- Destination validation.
+- Private-network restrictions.
+- DNS resolution checks.
+- IP destination validation.
+- Redirect restrictions.
+- Proxy restrictions.
+- Request timeouts.
+- Response size limits.
+- Controlled credential injection.
+
+Local reliability demonstration endpoints require an explicit opt-in configuration.
+
+Normal private-network restrictions remain enabled.
+
+### 7.4 AI Security
+
+The Copilot and AI action services use:
+
+- Structured AI response validation.
+- Bounded input sizes.
+- Sanitized execution evidence.
+- Persistent spending controls.
+- Protection against arbitrary generated code execution.
+- Restricted supported workflow operations.
+- Validation of generated definitions.
+- Human approval of proposed changes.
+
+Application-managed credentials and protected runtime secrets are not intentionally included in Gemini prompts.
+
+External content and execution evidence are treated as untrusted data.
+
+### 7.5 Email Safety
+
+All email demonstrations use local Mailpit.
+
+No real customer emails were sent during development and evaluation.
+
+Customer reply generation produces draft text rather than automatically sending it to customers.
+
+## 8. Execution Limits and AI Spending Controls
+
+| Configuration | Default Limit |
+|---|---|
+| Maximum workflow nodes | 30 |
+| Maximum automatic attempts per step | 3 |
+| Maximum manual retry cycles | 1 |
+| Maximum additional attempts per manual cycle | 3 |
+| Maximum workflow execution duration | 300 seconds |
+| Maximum HTTP timeout | 15 seconds |
+| Maximum AI calls per workflow execution | 10 |
+| Maximum AI output tokens per request | 2,048 |
+| Estimated AI spending allowance per workflow run | USD 0.10 |
+| Worker ownership lease | 60 seconds |
+| Worker heartbeat interval | Approximately 20 seconds |
+| Maximum automatic Copilot generation corrections | 1 |
+
+AI call and spending reservations are recorded before contacting Gemini.
+
+Actual reported usage is reconciled when provider metadata is available.
+
+Failed or uncertain requests retain conservative reservations.
+
+Execution retries and worker recovery do not reset cumulative AI usage.
+
+Copilot and individual AI node testing use their own persistent usage controls.
+
+The application distinguishes estimated AI costs from confirmed provider billing.
+
+## 9. Execution History and Observability
+
+The application provides Run History and Run Details pages.
+
+Available execution information includes:
+
+- Workflow name.
+- Workflow version.
+- Run identifier.
+- Trigger type.
+- Execution status.
+- Completed and total node counts.
+- Current and failed nodes.
+- Execution timestamps.
+- Total execution duration.
+- Individual step duration.
+- Step inputs and outputs.
+- Failed attempts.
+- Skipped nodes.
+- Interrupted attempts.
+- Automatic retry count.
+- Scheduled retry time.
+- Manual retry allowance.
+- Recovery count.
+- Execution deadline.
+- AI call usage.
+- Input and output tokens.
+- Estimated AI spending.
+- Sanitized error messages.
+
+Active executions are refreshed through frontend polling.
+
+Stored records are available through a dedicated Records page with collection filtering and execution links.
+
+## 10. Required Example Workflows
+
+Five complete workflow definitions are available in the `examples/` directory.
+
+| Example File | Purpose | Verification |
+|---|---|---|
+| contact_classifier.json | Classify incoming customer messages and route sales and support enquiries | Live Gemini verification passed |
+| scheduled_api.json | Fetch public API data periodically and save transformed results | Live HTTP integration passed |
+| customer_email.json | Extract customer information, summarize messages and generate reply drafts | Live Gemini verification passed |
+| retry_demo.json | Demonstrate two failed HTTP attempts followed by successful execution | Actual HTTP retry verification passed |
+| copilot_workflow.json | Demonstrate a workflow generated entirely from natural-language instructions | Actual Gemini generation and execution passed |
+
+All five definitions passed backend validation.
+
+### 10.1 Contact Classifier
+
+The contact classifier receives customer messages and uses Gemini to classify them.
+
+Verified behavior:
+
+- Sales messages were classified correctly.
+- The sales branch delivered one email to Mailpit.
+- Support messages were classified correctly.
+- The support branch saved the expected record.
+- Conditional execution selected the correct path.
+
+### 10.2 Scheduled Public API
+
+The scheduled workflow successfully:
+
+- Started automatically.
+- Requested information from a public API.
+- Transformed the response.
+- Stored the resulting data.
+
+### 10.3 Customer Email Processing
+
+Live Gemini verification confirmed:
+
+- Structured information extraction.
+- Message summarization.
+- Customer reply generation.
+- Draft storage.
+
+Actual generated reply:
+
+> Could you please let me know which product model you would like information about?
+
+The reply was stored as a draft.
+
+No real customer email was sent.
+
+### 10.4 Automatic Retry
+
+A controlled HTTP endpoint returned:
+
+```text
+Attempt 1 -> HTTP 503
+Attempt 2 -> HTTP 503
+Attempt 3 -> HTTP 200
+```
+
+The workflow completed successfully after two scheduled retries.
+
+### 10.5 Entirely AI-Generated Workflow
+
+A genuine Gemini-generated workflow definition was exported without manual correction.
+
+The exported definition passed backend validation and executed successfully through the existing Python engine.
+
+## 11. AI Copilot Benchmark
+
+### 11.1 Evaluation Methodology
+
+The benchmark evaluates the Copilot's ability to convert natural-language instructions into valid, executable and functionally correct workflows.
+
+The evaluation contains 15 predefined prompts covering:
+
+- Simple workflows.
+- Multi-action workflows.
+- Conditional and branching workflows.
+- Vague or incomplete instructions.
+
+Evaluation criteria were defined before execution.
+
+Generated workflows were evaluated for:
+
+1. Schema validity.
+2. Backend workflow validation.
+3. Execution readiness.
+4. Actual execution success.
+5. Functional correctness.
+6. Correct data references.
+7. Correct action configurations.
+8. Correct branching behavior.
+9. AI token usage and estimated cost.
+
+Generated workflows were not manually corrected before scoring.
+
+Failed prompts were not replaced with easier prompts.
+
+Automatic correction attempts were bounded by the application's existing generation policy.
+
+### 11.2 Original Benchmark Results
+
+| No. | Prompt Objective | Result |
+|---|---|---|
+| 1 | Manual greeting storage | Correct |
+| 2 | Webhook city storage | Correct |
+| 3 | Scheduled status recording | Invalid after automatic correction |
+| 4 | Name transformation | Correct |
+| 5 | Quantity transformation | Correct |
+| 6 | City transformation and storage | Correct |
+| 7 | Price transformation and storage | Correct |
+| 8 | Score-based branching | Runnable; incorrect collection names |
+| 9 | Role-based branching | Gemini HTTP 503 |
+| 10 | Stock-based branching | Correct; both branches verified |
+| 11 | Important notifications | Clarification requested |
+| 12 | Contact synchronization | Clarification requested |
+| 13 | Weekly reporting | Clarification requested |
+| 14 | Feedback organization | Clarification requested |
+| 15 | Lead follow-up | Clarification requested |
+
+### 11.3 Original Benchmark Scores
+
+| Metric | Actual Result | Target | Achievement |
+|---|---:|---:|---|
+| Prompts attempted | 15/15 | 15/15 | 100% |
+| Schema-valid outputs | 13/15 | Not specified separately | 86.67% |
+| Valid and runnable workflows | 8/15 | 13/15 | Target not achieved |
+| Functionally correct workflows | 7/15 | 11/15 | Target not achieved |
+
+The valid-and-runnable workflow rate was 53.33%.
+
+The functional correctness rate was 46.67%.
+
+Schema-valid outputs are reported separately from runnable workflows because a structurally valid response can still request clarification instead of producing an executable workflow.
+
+Five vague prompts produced clarification requests. These responses avoided inventing essential configuration values but did not receive execution credit under the original evaluation criteria.
+
+One prompt encountered Gemini HTTP 503, and one generated definition remained invalid after its automatic correction attempt.
+
+One runnable workflow used incorrect collection names and therefore did not receive functional correctness credit.
+
+All unsuccessful results were preserved in the benchmark evidence.
+
+### 11.4 Benchmark Evidence
+
+The benchmark files are available under:
+
+```text
+benchmarks/
+    prompts.json
+    run_benchmark.py
+    results.json
+    results_final.json
+```
+
+These files contain the original prompts, evaluation runner and recorded results.
+
+An offline replay defect involving database-generated record identifiers across isolated test sessions was corrected.
+
+Offline replay verification subsequently passed without modifying the recorded AI evidence.
+
+### 11.5 Fresh evaluation, 17 December 2026
+
+The original prompts, expected cases and historical results are unchanged. The fresh run used gemini-3.5-flash-lite through Interactions. All 15 prompts were attempted. No model output was edited. Both offline commands passed without changing the three JSON files. Run the backend venv Python with `benchmarks/run_benchmark.py --replay` or `--replay-final`.
+
+| Measure | Original | Fresh | Target |
 |---|---:|---:|---:|
-| Authentication | 11 | 11 | 0 |
-| Credential Encryption | 6 | 6 | 0 |
-| Dashboard and Ownership | 3 | 3 | 0 |
-| Total | 20 | 20 | 0 |
+| Accepted definitions, including incomplete proposals | 13 | 13 | - |
+| Valid and runnable | 8 | 9 | 13 |
+| Functionally correct | 7 | 8 | 11 |
 
-- Success Rate: 100%
-- Execution Time: 26.805 seconds
-- Test Database: Isolated in-memory SQLite
+The new trace distinguishes the structured response from the accepted draft. Fourteen final responses matched the response schema, including the rejected destination in case 15. Case 8's correction returned no response body suitable for evaluation. The older evidence has no separate response-schema trace. Its 13 refers to accepted definitions.
 
-### Infrastructure Verification
+| # | Objective | Fresh result | Correction | USD including reserves |
+|---|---|---|---|---:|
+| 1 | Greeting | Correct with changed input | No | 0.001048 |
+| 2 | Webhook city | Correct with changed input | No | 0.001015 |
+| 3 | Scheduled status | 60-second trigger and checks record correct | No | 0.001310 |
+| 4 | Rename field | Ran but added unrequested customers storage | No | 0.001351 |
+| 5 | Quantity | Correct typed count | No | 0.000933 |
+| 6 | City | Correct offices records | No | 0.001279 |
+| 7 | Price | Correct invoices records | No | 0.001215 |
+| 8 | Score | Detected scores instead of high and low. Correction returned Gemini HTTP 503 | Yes | 0.009488 |
+| 9 | Role | Both admins and others correct | No | 0.001626 |
+| 10 | Stock | Corrected invalid config JSON. Both empty and available correct | Yes | 0.003283 |
+| 11 | Notification | Missing destination, trigger only | Yes | 0.002086 |
+| 12 | Sync contacts | Local storage executed, no actual synchronization | No | 0.001655 |
+| 13 | Report | Missing recipient, trigger only | Yes | 0.002249 |
+| 14 | Feedback | Local storage executed, clarification absent | Yes | 0.002975 |
+| 15 | Lead follow-up | Rejected unsupplied destination | Yes | 0.003413 |
 
-| Component | Result |
+The first session stopped after case 8. Only cases 9-15 continued with the first nine attempts restored to the isolated ledger. No retry of case 8 occurred. The original scoring rule assigns zero runnable and correctness credit to all five vague prompts without specified execution cases. Cases 12 and 14 ran locally for evidence only. This leaves a ceiling of ten for either metric under the frozen criteria. Both targets remain unmet.
+
+After observing cases 4 and 12, validation was tightened to reject unrequested storage for explicit transforms and questions asking for credentials. Additional checks cover explicit numeric comparison thresholds. Mocked regressions cover these checks. No second paid benchmark or selective replacement was performed. Replay verifies the recorded execution cases, not regeneration under later instructions. The original scheduling error reported an unsupported field. The original rejected graph is unavailable, so its exact field is unknown. The new regression exercises stray sample_data, one bounded correction, scheduler acceptance and storage.
+
+## 12. AI Usage and Estimated Cost
+
+The original benchmark and associated live example verification reported the following usage.
+
+| Metric | Result |
 |---|---|
-| Django System Check | Passed |
-| PostgreSQL Connection | Passed |
-| Database Migrations | Passed |
-| Database Tables | 19 verified |
-| Django Admin | Passed |
-| Mailpit SMTP | Passed |
-| Configured Fernet Key | Passed |
-| Gemini API Connection | Passed |
-| Gemini Structured JSON | Passed |
-| Pydantic Validation | Passed |
-| React Production Build | Passed |
+| AI model | gemini-3.5-flash-lite |
+| Benchmark provider attempts | 18 |
+| Live example AI calls | 5 |
+| Reported input tokens | 10,641 |
+| Reported output tokens | 6,192 |
+| Estimated token-based usage cost | USD 0.018683 |
+| Conservative failed-call reservation | USD 0.006915 |
+| Combined budget accounting | USD 0.025598 |
+| Authorized evaluation allowance | USD 0.10 |
 
-### Frontend Verification
+Approximately 25.60% of the authorized evaluation allowance was accounted for.
 
-| Test | Result |
+The evaluation remained within the configured budget.
+
+These figures represent the reported benchmark and live example verification usage, not the cumulative cost of every Gemini request made throughout project development.
+
+Estimated usage and conservative reservations are not equivalent to confirmed provider billing.
+
+### Additional usage for final verification
+
+The prior USD 0.025598 left USD 0.074402. The benchmark process retained the 30-attempt ceiling and a maximum of one correction per prompt. Normal application budgets did not change.
+
+| New work | Calls | Input | Output | Estimated USD | Reserved USD |
+|---|---:|---:|---:|---:|---:|
+| Fresh benchmark, including six corrections | 21 | 15,583 | 9,225 | 0.027745 | 0.007181 |
+| Condition repair and two explanations | 3 | 1,747 | 791 | 0.002502 | 0 |
+| Two classifications, extraction, summary and writing | 5 | 470 | 98 | 0.000388 | 0 |
+
+Benchmark and Copilot responses reported zero thought tokens where available. The action ledger includes any thinking in output. The 503 had no usage metadata. New accounting was USD 0.037816. Cumulative accounting was USD 0.063414 of USD 0.10, leaving USD 0.036586. These are project estimates and reservations.
+
+## 13. Automated Testing
+
+Automated testing covered application functionality, workflow validation, execution reliability, security, AI integrations and concurrent database operations.
+
+### 13.1 Test Coverage
+
+Backend coverage includes:
+
+- Authentication.
+- Credential encryption.
+- Dashboard APIs.
+- Workflow validation.
+- Cycle detection.
+- Workflow CRUD operations.
+- Version creation and activation.
+- Manual, webhook and scheduled triggers.
+- Action handlers.
+- Data mapping.
+- Conditional branching.
+- Worker execution.
+- Automatic retries.
+- Manual retries.
+- Webhook idempotency.
+- Interrupted execution recovery.
+- Worker heartbeat.
+- Stale-worker protection.
+- Execution deadlines.
+- AI spending controls.
+- Copilot generation and explanations.
+- AI fix proposals.
+- Proposal acceptance and rejection.
+- Owner isolation.
+- Secret redaction.
+- Runtime checkpoint encryption.
+- Example workflow validation.
+- PostgreSQL concurrency.
+
+Frontend tests cover graph operations, workflow serialization, sample output handling, data references and Copilot request handling.
+
+### 13.2 Final Regression Results
+
+| Verification | Result |
 |---|---|
-| User Login | Passed |
-| Dashboard Statistics | Passed |
-| Dashboard Refresh | Passed |
-| Authentication Persistence | Passed |
-| Logout | Passed |
-| Protected Routes | Passed |
-| User Registration | Passed |
-| Invalid Login Handling | Passed |
+| PostgreSQL automated tests | 228 passed |
+| PostgreSQL failures | 0 |
+| SQLite automated tests | 216 passed |
+| PostgreSQL-specific SQLite skips | 12 expected |
+| SQLite failures | 0 |
+| PostgreSQL concurrency scenarios | 12 passed |
+| Frontend automated tests | 9 passed |
+| Frontend failures | 0 |
+| Django system check | Passed |
+| Migration dry-run check | No changes detected |
+| React production build | Passed |
+| Frontend lint | Passed |
+| Git operations | None during final verification |
 
-Production build time: 4.34 seconds.
+The complete PostgreSQL regression suite achieved a 100% pass rate.
 
-## 3. AI Model Smoke Test
+The complete SQLite regression suite passed all applicable tests.
 
-Model: gemini-3.5-flash-lite
+The 12 PostgreSQL-specific tests were intentionally skipped on SQLite because PostgreSQL locking behavior cannot be accurately evaluated using SQLite.
 
-Input:
-Classify the customer message:
-"I want to purchase your product."
+The first full runs exposed a regression in test_credentials. The mask collector tried to decrypt an empty metadata-only credential. It now skips empty ciphertext, while dispatch rejects unusable credentials. A new test verifies a second credential is still masked. The 28 focused tests passed, then PostgreSQL completed 228 tests in 83.771 seconds and SQLite completed 228 including skips in 36.586 seconds. No migration is needed. Vite warned about the 690.09 kB JS chunk and use no memo directive.
 
-Expected category: sales
+## 14. PostgreSQL Concurrency Evaluation
 
-Actual output:
+Concurrency verification was performed against an isolated PostgreSQL 17.12 database using temporary portable Windows binaries.
+
+Testing used:
+
+- Independent database connections.
+- Synchronized concurrent threads.
+- Real PostgreSQL transactions.
+- Database row locking.
+- Existing uniqueness constraints.
+- Transaction-aware Django test cases.
+
+All twelve concurrency scenarios passed.
+
+| Concurrency Scenario | Result |
+|---|---|
+| Concurrent workflow version creation | Passed |
+| Concurrent worker queue claiming | Passed |
+| Concurrent keyed webhook duplicate prevention | Passed |
+| Concurrent unkeyed canonical payloads | Passed |
+| Concurrent scheduled execution | Passed |
+| Concurrent interrupted-run recovery | Passed |
+| Concurrent manual retry | Passed |
+| Stale-worker update protection | Passed |
+| Concurrent workflow AI budget enforcement | Passed |
+| Concurrent storage uniqueness | Passed |
+| Concurrent AI fix proposal acceptance | Passed |
+| Concurrent Copilot spending reservations | Passed |
+
+Verification confirmed that competing operations do not create duplicate workflow versions, duplicate executions, duplicate stored records or duplicate accepted proposals.
+
+The test database was restricted to localhost and isolated from the hosted Neon application database.
+
+No permanent PostgreSQL installation or paid testing resource was required.
+
+## 15. Browser and Manual Integration Testing
+
+Actual Chrome verification covered the visual editor, application navigation, workflow management, execution history and Copilot functionality.
+
+| Scenario | Result |
+|---|---|
+| Authentication and protected routes | Passed |
+| Dashboard and sidebar navigation | Passed |
+| Visual workflow creation | Passed |
+| All nine node types | Passed |
+| Node repositioning and deletion | Passed |
+| Visual connections | Passed |
+| Conditional branching and joins | Passed |
+| Cycle prevention | Passed |
+| Visual data picker | Passed |
+| Nested and typed references | Passed |
+| Individual node testing | Passed |
+| Storage preview | Passed |
+| Credential masking | Passed |
+| Version creation | Passed |
+| Historical version inspection | Passed |
+| Version restoration | Passed |
+| Activation and deactivation | Passed |
+| Visual workflow execution | Passed |
+| Run History and Records | Passed |
+| AI workflow generation | Passed during live integration verification |
+| AI workflow explanation | Passed |
+| AI failure explanation | Passed |
+| AI fix generation | Passed |
+| Accept and Reject Fix | Passed |
+| Corrected workflow execution | Passed |
+| HTTP integration | Passed |
+| Mailpit delivery | Passed |
+| Worker recovery | Passed |
+
+Some final browser regression scenarios reused previously captured genuine Gemini responses to avoid unnecessary provider requests. Live Gemini verification was performed separately.
+
+### 15.1 Manual Customer Data Workflow
+
+A workflow named Customer Data Test was created using the visual interface.
+
+Workflow structure:
+
+```text
+Customer Input
+      |
+      v
+Transform Customer Data
+      |
+      v
+Save Customer Data
+```
+
+Sample input:
 
 ```json
 {
-  "category": "sales"
+  "name": "Nikhil",
+  "email": "nikhil@example.test",
+  "message": "I need product information",
+  "score": 85
 }
 ```
 
-- API Connection: Passed
-- Structured Output: Passed
-- Schema Validation: Passed
-- Classification Correctness: Passed
+Stored output:
 
-## 4. Workflow Engine Reliability Evaluation
+```json
+{
+  "customer_name": "Nikhil",
+  "customer_email": "nikhil@example.test",
+  "customer_message": "I need product information",
+  "customer_score": 85
+}
+```
 
-Pending implementation and testing.
+Actual execution results:
 
-Required evaluations:
-
-- Automatic retry and backoff
-- Duplicate webhook prevention
-- Worker restart recovery
-- Execution time limits
-- AI spending limits
-- Cycle detection passed in Phase 2.2, including direct and indirect cycles and valid joins.
-- Credential redaction
-- Retry from failed step
-
-PostgreSQL-specific concurrency and recovery tests
-will be conducted against an isolated test database.
-
-## 5. AI Copilot Benchmark
-
-Pending implementation.
-
-- Total Prompts: 15
-- Valid and Runnable Target: At least 13/15
-- Correct Without Manual Fixes Target: At least 11/15
-
-Actual benchmark results will be recorded after
-the AI copilot has been implemented and evaluated.
-
-## 6. Example Workflow Evaluation
-
-| Workflow | Status |
+| Metric | Result |
 |---|---|
-| Contact Classification | Pending |
-| Scheduled Public API | Pending |
-| Customer Email Processing | Pending |
-| HTTP Retry Demonstration | Pending |
-| Copilot Generated Workflow | Pending |
+| Workflow status | Success |
+| Completed nodes | 3/3 |
+| Total execution duration | 3,645 ms |
+| Manual Trigger duration | 411 ms |
+| Transform duration | 477 ms |
+| Save Record duration | 799 ms |
+| Automatic retries | 0 |
+| AI calls | 0 |
+| Storage collection | customers_test |
+| Stored record ID | 2 |
 
-## 7. Current Conclusion
+The Records page confirmed successful database storage.
 
-The application foundation has been implemented
-and verified successfully.
+### 15.2 Manual Version Management
 
-All 20 automated foundation tests passed.
+Manual verification confirmed:
 
-The custom workflow engine, visual workflow editor,
-AI copilot, reliability evaluations and final
-end-to-end testing remain pending.
+- Version 1 was activated.
+- Saving Version 2 left Version 1 active.
+- Restoring Version 1 created Version 3.
+- Version 1 remained active after restoration.
+- Historical definitions were preserved.
 
-## 8. Workflow management evaluation, 16 December 2026
+### 15.3 Manual Workflow Explanation
 
-| Django tests | Passed | Failed |
-|---|---:|---:|
-| Foundation | 20 | 0 |
-| Schema and graph validation | 22 | 0 |
-| Workflow APIs | 9 | 0 |
-| Total | 51 | 0 |
+Live Gemini successfully explained the Customer Data Test workflow.
 
-The final isolated in-memory SQLite suite ran in 29.371 seconds.
-Django system checks passed and the migration dry run found no changes.
-The API tests include rejection of a cyclic saved version while preserving the active version.
-The normal server started with PostgreSQL and returned HTTP 401 for an anonymous workflow request.
-PostgreSQL concurrency remains untested because no isolated PostgreSQL test database was configured.
+The response accurately described its manual trigger, customer field transformation and storage destination.
 
-The React production build passed in 5.97 seconds. Lint reported one existing unused catch parameter in Dashboard.jsx.
+Reported usage:
 
-Headless Chrome passed the workflow management scenario against a separate in-memory SQLite server with a temporary user.
-It verified protected routing, login, creation, metadata editing, starter loading, invalid and valid validation,
-saving and activating v1, saving v2, viewing read-only history, restoring v1 as v3 with v1 still active,
-deactivation, deletion, dashboard counts and logout. The test automatically accepted confirmations.
-The browser server was started before the final input validation refinements, which were checked by the Django suite.
-No existing Neon account was used. Workflow execution remains pending.
-
-## 9. Execution, worker and triggers, 16 December 2026
-
-| Django tests | Passed | Failed |
-|---|---:|---:|
-| Prior phases | 51 | 0 |
-| Executor, queue, triggers and history | 34 | 0 |
-| Total | 85 | 0 |
-
-The final in-memory SQLite run took 26.215 seconds. An earlier test caught a final step timestamp later than the run finish. Both now use the same completion timestamp. Django checks passed and the migration dry run found no changes. The normal configuration resolved to PostgreSQL after restoring the environment.
-
-The React production build passed in 3.72 seconds. Lint reported the existing unused catch parameter in Dashboard.jsx.
-
-Headless Chrome, Django and separate run_worker --once processes used a temporary file-backed SQLite database. Six real runs produced five successes and one expected failure.
-
-| Scenario | Observed result |
+| Metric | Result |
 |---|---|
-| Manual | Queued before worker startup, then successful with one recorded trigger step. Run Details refreshed automatically. |
-| Version pinning | A queued v1 used its original sample after v2 activation. The next run used the v2 sample. |
-| Unsupported HTTP | Successful trigger followed by a failed HTTP step. No external request. |
-| Dashboard | Three successful runs and one failure at the checkpoint before webhook and schedule tests. |
-| Webhook | Owner displayed, copied and hid the URL. An external JSON POST returned 202. The worker completed the run. History masked a sensitive field and Django withheld the webhook path. |
-| Schedule | A three-second schedule advanced after one accepted occurrence. Deactivation stopped further runs. Zero enabled schedules remained. |
-| History | List, details, refresh, workflow navigation and terminal results verified. |
+| Input tokens | 473 |
+| Output tokens | 182 |
+| Thinking tokens | 0 |
+| Estimated cost | USD 0.000597 |
 
-No isolated PostgreSQL database was available for concurrent version, queue or schedule testing. The browser checks used one-shot workers. Continuous production operation, interrupted-run recovery, webhook deduplication, retries, external handlers, action timeouts and full credential handling remain unverified or deferred.
+A separate manual workflow generation request encountered Gemini HTTP 503. The application correctly displayed a provider-unavailability message and preserved the applicable spending reservation.
 
-## 10. Action handlers, step tests and branching, 16 December 2026
+Successful live generation was established through separate integration and benchmark executions.
 
-The final isolated in-memory SQLite suite passed 131 of 131 tests in 35.323 seconds. The 85 earlier tests were retained. HTTP failure cases now use a denied loopback destination, and the former unsupported condition case checks selected and skipped steps. The 46 new tests include mocked transports, schema rejection, credential protection, mapping, step tests, joins and storage. Django reported no system issues or migration changes. The normal database vendor resolved to PostgreSQL after testing. The React build passed in 5.67 seconds and lint completed without warnings.
+### Final integration observations
 
-| Integration | Observed result |
+- Actual Chrome on temporary SQLite verified registration, logout and login, sidebar navigation, credential creation, replacement and deletion, all nine palette entries, trigger drag, node movement, connection, picker insertion, node testing, validation, save, activation, deactivation, undo, branching and joining, record inspection and run details. One deliberately disconnected draft produced HTTP 400 and the corresponding console resource error. A first synthetic password resembled its username and was rejected. The harness then used an independent password and selected the older version's enabled undo control.
+- Chrome replayed the recorded fresh generation for Apply to Canvas, activation and execution. A separate browser run used live Gemini for a Condition reference typo, Explain Failure and Explain Workflow. Suggest Fix changed start.mesage to start.message. Acceptance created v2. After explicit activation it succeeded while failed v1 remained. Rejecting the deterministic threshold conversion left the other flow at v1. AI-input and HTTP repairs were covered by synthetic regression tests.
+- Both contact messages were delivered twice with reversed JSON key order. Two live Gemini classifications produced one Mailpit message and one support record. The live extraction returned Demo Customer, demo@example.test and null phone. The stored reply asked which product model the customer wanted. Mailpit stayed at one message. The public scheduled GET stored the title and false completion flag. The unchanged exported greeting stored Hello.
+- The launcher refused pending migrations and duplicate startup. One test harness attempted to call Django after deliberately killing the supervised worker. The harness now restarts the launcher first. A separate SQLite request returned 500 during concurrent writes. SQLite now acquires its write lock at transaction entry. The repeated queue request returned 202 in 32 ms. The dashboard responded in 16 ms during the nine-second GET. Timings are single observations.
+- Workers were terminated during an eligible GET after storage and during retry backoff. The first run showed one before record, an interrupted GET and successful second GET. The second run preserved its deadline and completed on request three. Chrome showed recovery history, three failed fixture attempts and successful manual retry on attempt four. The scheduler accepted a due tick after restart. No automatic replay of uncertain POST or SMTP writes was attempted in live tests. Controlled regressions verify both blocks.
+- Initial queue wait counts toward the deadline. Tests cover shorter limits, expired retries, remaining HTTP timeout, recovery and AI reservations. OS-level DNS and network delays remain possible.
+- Owner-scoped masking checks known secrets in samples, execution and history. Tests cover recognized URL and Base64 encodings, redacted Copilot traces and masking before provider dispatch. Benchmark files were checked for configured keys and database password without printing them. This cannot guarantee detection of arbitrary unknown secrets.
+- All temporary services were stopped. No Neon connection, real email delivery or application credential edit was used.
+
+## 16. Defects Identified and Corrected
+
+Development and integration testing identified several defects that were corrected.
+
+| Defect | Correction |
 |---|---|
-| Public HTTP | JSONPlaceholder task 1 fetched, transformed and saved with a boolean completed value |
-| Gemini sales | 59 input, 6 output, estimated USD 0.000033. Mailpit received the synthetic message. Storage skipped. |
-| Gemini support | 60 input, 11 output, estimated USD 0.000046. One support record saved. Email skipped. |
-| Final extraction, summary and writing example | Three calls, 304 input, 76 output, estimated USD 0.000282. A follow-up question was stored. |
-| Browser AI Test Step | One classification, 83 input, 11 output, estimated USD 0.000053. No version created. |
-| Chrome | Login, protected redirect, dashboard, draft editing, credential add/edit/replace/delete, blocked referenced deletion, transform and condition tests, missing data, both join paths, skipped statuses, history, run details, record filtering, viewing and logout passed. |
-| Controlled HTTP | The isolated endpoint accepted the replacement synthetic key. Encryption and absence of the key in run data and worker output were checked. Foreign access was tested by API tests. |
+| Invalid AI output validation after budget refactoring | Preserved the prepared Pydantic response model |
+| Missing manual retry counter increments | Corrected persistent retry accounting |
+| Malformed recovery counters | Strengthened checkpoint and recovery validation |
+| Inconsistent checkpoint history | Added execution history consistency checks |
+| Underestimated partial AI usage | Corrected conservative reservation reconciliation |
+| PostgreSQL test connection errors | Used transaction-aware test cases for worker execution tests |
+| Invented AI output references | Strengthened generated-reference validation |
+| Stale node test outputs | Added dependency-based invalidation |
+| Rejected ordinary Gemini explanation text | Preserved valid sanitized explanations without weakening credential protection |
+| Generic Gemini request errors | Added safe provider-status and timeout reporting |
+| Visual node UUID redaction | Preserved required node identifiers in sanitized Copilot context |
+| Benchmark replay record ID mismatch | Corrected replay comparison across isolated database sessions |
 
-The counts above describe individual examples. Initial sandbox network calls failed. An early live draft run stopped at summarization after extraction (66 input and 32 output reported, estimated USD 0.005994 including the unresolved reservation). Two subsequent complete trials used 210/92 and 283/70 input/output tokens with estimates USD 0.000294 and USD 0.000261. Their drafts incorrectly suggested a brochure had been sent or attached. The revised example asks for a product model and passed a fresh run. No draft was sent. Human review remains necessary.
+Actual failed trials and unsuccessful provider requests were retained in the evaluation records rather than being treated as successful results.
 
-All integration data used temporary SQLite databases. The browser database was removed and verification services stopped. Mailpit was verified through its local API. No isolated PostgreSQL concurrency or prolonged worker testing was performed. Phase 2.10 and later reliability work remain pending.
+## 17. One-Command Application Startup
 
-## 11. Retry, webhook delivery and recovery, 16 December 2026
+A root-level launcher was implemented.
 
-The final SQLite suite passed 160 of 160 tests in 26.405 seconds, including 131 existing and 29 new tests. Django reported no system issues and no migration changes. The restored application settings resolved to PostgreSQL. The React build passed in 3.46 seconds and lint reported no issues.
+After completing the documented prerequisites, dependencies, environment configuration and database migrations, the application can be started using:
 
-An initial 156-test run had one failure and four errors. Extracting the AI budget check had left the Pydantic model out of scope. Returning it with the prepared request fixed validation. The next 156-test suite and the expanded final suite passed. AI retry and SMTP uncertainty checks used mocks or simulated interruption. No real Gemini or customer email was needed.
+```powershell
+python start.py
+```
 
-### Separate process and local HTTP verification
+The launcher starts:
 
-The verification used a temporary file-backed SQLite database, the local HTTP fixture, Django, Vite and independent worker processes. The fixture received real requests. It returned 503 twice and then 200 on /retry, and three 503 responses on /fail. The successful run recorded one trigger, three HTTP attempts, one transform and one stored record. Exhaustion stopped after three attempts without a record.
+- Django backend.
+- React frontend.
+- Background execution worker.
+- Workflow scheduler.
+- Local Mailpit service.
 
-| Scenario | Observation |
+Startup verification confirmed:
+
+- Required services started successfully.
+- Duplicate startup was prevented.
+- Unapplied migrations were detected.
+- Startup errors were reported clearly.
+- Child processes were stopped during shutdown.
+- Environment credentials were not printed.
+
+The launcher does not silently install software or apply migrations against an existing application database.
+
+## 18. Evaluation Limitations
+
+The evaluation established the implemented functionality and reliability of AutomateFlow within the tested environments.
+
+The following limitations apply:
+
+- The Copilot benchmark achieved 9/15 runnable workflows and 8/15 functionally correct workflows, below the assignment targets of 13/15 and 11/15.
+- Vague instructions sometimes produce clarification requests instead of executable workflows.
+- Gemini availability and response quality depend on external provider conditions.
+- AI-generated workflow definitions require validation before execution.
+- AI-proposed automatic repair currently focuses on confirmed missing-reference problems.
+- Estimated AI costs may differ from actual provider billing.
+- External HTTP writes and SMTP operations cannot universally guarantee exactly-once execution.
+- Blocking DNS and network operations may delay application-level deadline enforcement.
+- PostgreSQL concurrency testing establishes local database behavior rather than hosted Neon networking or connection-pooling performance.
+- Extended production-scale load testing was outside the evaluation scope.
+- Arbitrary unknown secrets embedded in ordinary free text cannot always be detected automatically.
+- The production frontend build produced non-blocking bundle-size and dependency-directive warnings.
+
+These limitations are reported to accurately distinguish verified behavior from unsupported guarantees.
+
+## 19. Evaluation Artifacts
+
+| File or Directory | Purpose |
 |---|---|
-| Backoff persistence | Abrupt worker exit during the first wait preserved the same run. Restart completed attempts two and three without repeating the trigger. |
-| Real GET interruption | A separate worker exited immediately during a slow HTTP request after the first record committed. Its lease was still valid. A replacement marked attempt 1 interrupted and completed GET attempt 2, transform and final storage. There was one record per storage node. |
-| Real POST interruption | The fixture received one POST. The worker exited during the request. Recovery kept the interrupted attempt and failed the run with an uncertainty warning. |
-| Heartbeat | In a separate slow GET trial the worker retained a valid lease after the original six-second test lease elapsed. The request succeeded on its first attempt without recovery. |
-| Duplicate delivery | The browser retrieved the protected URL. External POSTs returned 202, 200 with the same run ID, then 409 for changed JSON. Database checks found one event, one run and one stored record. The Django log withheld the path. |
-| Chrome | Login, Run History, previous attempt failures, live retry polling through success, exhaustion, both recovery outcomes, webhook instructions, Refresh, Back to Run History, Open Workflow and logout were exercised. |
+| README.md | Project overview, setup and startup instructions |
+| DESIGN.md | Architecture, execution model and design decisions |
+| EVALS.md | Implementation evaluation and verification results |
+| DEMO.md | Demonstration recording instructions |
+| examples/ | Exported workflow examples and reliability demonstrations |
+| benchmarks/prompts.json | Original evaluation prompts |
+| benchmarks/run_benchmark.py | Benchmark execution and evaluation logic |
+| benchmarks/results.json | Original AI benchmark evidence |
+| benchmarks/results_final.json | Fresh outputs, corrections, runs, provider failures and usage |
+| backend/tests/ | Backend regression and concurrency tests |
+| frontend/tests/ | Frontend regression tests |
+| tools/reliability_server.py | Controlled HTTP reliability demonstration server |
+| start.py | One-command application launcher |
 
-The isolated interruption and heartbeat tests used six-second leases, with abrupt process exit during the request. No successful step was edited to simulate an interruption. Normal leases remain 60 seconds. In a separate 22.88-second continuous worker trial using the normal lease, 12 claims processed eight logical runs, including four scheduled successes. An unrelated run finished before the first retry. Measured waits were 2.48 and 4.31 seconds for the successful retry workflow, and 2.43 and 4.40 seconds for exhaustion. Another job completed after exhaustion. The worker handled a keyboard interrupt and exited cleanly. All test schedules were disabled. This was a short functional check.
+## 20. Final Evaluation Summary
 
-The verification servers stopped and the temporary browser database was removed. No Neon records were changed. An isolated PostgreSQL database was unavailable, so concurrent acceptance, queue claiming, version creation, scheduling, recovery and stale-worker locking still need PostgreSQL verification. The terminal state of arbitrary external writes cannot be inferred from lost responses. Blocking calls can delay timeout enforcement. Manual retry, full limit hardening and further secret redaction remain deferred.
+AutomateFlow implements a complete visual workflow automation application with a custom Python execution engine, persistent background processing and AI-assisted workflow management.
 
-## 12. Phase 2.13 through 2.16, 16 December 2026
+The evaluation demonstrated:
 
-The starting workspace passed 172 SQLite tests in 66.734 seconds, including 12 beyond the previous 160. Five additional tests cover malformed recovery counts, expired queued retries, incomplete usage above the reservation, inline and encoded secrets, and actual timeout arguments at a mocked HTTP transport. The final suite passed 177 of 177 in 29.212 seconds. Django check found no issues and makemigrations --check --dry-run found no changes. Vite built in 5.28 seconds and lint exited 0.
+- Visual creation and execution of workflows.
+- Three workflow trigger types.
+- Six workflow action types.
+- Four AI action operations.
+- Visual data mapping and individual node testing.
+- Immutable version management.
+- AI-generated workflows and explanations.
+- Human-approved AI corrections.
+- Automatic and manual retries.
+- Duplicate webhook prevention.
+- Recovery after actual worker process interruption.
+- Credential encryption and secret redaction.
+- Persistent execution and AI spending controls.
+- Concurrent PostgreSQL operation safety.
+- Five validated and successfully integrated example workflows.
+- One-command application startup.
 
-Review found that accepting manual retry omitted the retry counter increment. Incomplete Gemini metadata could also understate costs when the known portion exceeded the reservation. Both were corrected. Resume checks now reject inconsistent trigger history, invalid recovery counts and attempts beyond the cycle allowance.
+Final recorded results:
 
-### Isolated integration
+| Evaluation Area | Result |
+|---|---|
+| PostgreSQL regression tests | 228/228 passed |
+| SQLite regression tests | 216 passed, 12 expected skips |
+| PostgreSQL concurrency scenarios | 12/12 passed |
+| Frontend regression tests | 9/9 passed |
+| Required example workflows | 5/5 verified |
+| AI benchmark prompts attempted | 15/15 |
+| Schema-valid final AI responses | 14/15 |
+| Accepted drafts | 13/15 |
+| Valid and runnable AI workflows | 9/15 |
+| Functionally correct AI workflows | 8/15 |
+| One-command startup | Verified |
+| Actual worker restart recovery | Verified |
+| Security and reliability integration | Verified |
 
-Tests used temporary file-backed SQLite, separate Django, Vite and worker processes, a loopback HTTP fixture and Mailpit. A real worker was killed during a slow GET after storage. A replacement recovered after a six-second test lease, retained an interrupted attempt and finished with one record. A separate GET succeeded on attempt three, stored one record and sent one message to local Mailpit. Webhook submissions returned 202, 200 and 409. A separate loopback echo server returned a synthetic API key. History and checkpoint assertions confirmed masking.
+AutomateFlow successfully demonstrates custom workflow execution, visual automation, AI-assisted workflow generation, human-controlled corrections and persistent execution reliability.
 
-The failing GET returned three 503 responses. Headless Chrome opened Run Details with a synthetic authenticated session, checked the deadline and estimated cost, clicked Retry from Failed Step and automatically accepted the confirmation after capturing its text. The API returned 202. Polling displayed success on attempt four alongside previous failures. One record was stored. An expired claim was rejected in the executor. Two workflows each allowed one mocked Gemini call and blocked the next on call count or cost. There was no live Gemini request.
+The automated regression and concurrency results establish the reliability of the tested application functionality. The AI benchmark results also identify measurable limitations in natural-language workflow generation, particularly when instructions are incomplete or ambiguous.
 
-The first harness lacked an API test client. After initializing it, initial browser trials disconnected or reached login. Waiting for Chrome startup and initializing session storage on the application origin resolved these issues. The final integration run exited successfully. No schedules were created. Test listeners stopped and a fresh settings process reported PostgreSQL. Neon was not used.
-
-No separate PostgreSQL test database was identified. Concurrent version creation, claims, webhook and schedule acceptance, recovery, manual retry, stale-worker fencing, AI reservations and storage uniqueness remain unverified on PostgreSQL. SQLite cannot establish those locking guarantees. Deadline checks cannot forcibly interrupt every blocking call. Secret detection cannot identify arbitrary unknown values in free text.
-
-## 13. Phase 2.16 PostgreSQL verification, 16 December 2026
-
-The nine outstanding scenarios passed on portable PostgreSQL 17.12 on Windows. The local cluster listened only on 127.0.0.1 and used a temporary role and password. Before migration the harness checked Django's PostgreSQL vendor, database name, server address, port, role, listener, data directory and absence of any non-template database except postgres. The generated test name differed from the application database name. No Neon connection was used. Startup trials encountered a Windows token error, an inherited output pipe timeout and an address comparison that included the network prefix. Each stopped before tests. The successful harness checked the host address separately.
-
-The focused suite passed twice, first in 7.222 seconds and again in 11.986 seconds. Separate sessions reported distinct backend process IDs. The checks observed sequential versions 1–3, a single queue winner with the winning transaction held open, webhook responses 202 and 200 for one event, one schedule advance, one recovery with the completed trigger preserved, one accepted retry and one 409, rejection of stale ownership updates, one retained reservation per mocked AI race and one storage row for matching or conflicting writes.
-
-The first full PostgreSQL run reported 15 errors in 34.853 seconds. The worker command closed the connection inside the enclosing APITestCase transaction. Subsequent tests in that class inherited a closed connection. Switching ExecutionTests to APITransactionTestCase preserved the assertions and let the command reconnect. No application locking changes were needed.
-
-The final PostgreSQL run passed 186 of 186 in 66.465 seconds, including the nine concurrency tests. SQLite passed the existing 177 and skipped the nine PostgreSQL-specific tests in 34.316 seconds. Django system and migration checks passed. React built in 6.07 seconds and lint exited 0. The temporary cluster stopped, the portable files were removed and normal settings resolved to PostgreSQL. These results cover local PostgreSQL semantics. Hosted Neon networking and pooling were outside this verification.
-
-## 14. Visual workflow editor, phases 3.1 through 3.3
-
-Django check passed. The migration dry run found no changes. With DB_ENGINE set to sqlite for the test process, Django ran 186 tests in 31.096 seconds, with 177 passes and nine PostgreSQL-only skips. No isolated PostgreSQL installation was located for this frontend change. The previous PostgreSQL result above is historical. Both Node tests in frontend/tests/graph.test.js passed. They exercise graph conversion, missing positions, transient state exclusion, connections, branches, joins and cycles. Production build and lint passed. Vite warned about chunk size and a dependency directive.
-
-Headless Chrome used a temporary SQLite database, synthetic user and dedicated loopback ports 18346 and 18347. Initial default-port login attempts failed and could not be matched to the temporary server log. Only dedicated-port runs count as browser verification. Login, dashboard, workflow creation, synthetic HTML drag/drop events for all nine palette entries, node deletion, click-add, pointer repositioning and connection succeeded. Manual sample data fed a Save Record step. The worker processed the activated version and Run History showed Success. Records listed demo #1 for that run. After a second save and reload, latest was v2 and active was v1.
-
-A second run exercised schedule, HTTP, email and AI inputs, displayed a synthetic credential name without its secret marker, loaded a saved positionless trigger, edited condition and transform fields, connected both branches, deleted an edge and compared the draft JSON before save and after reload. The strings matched after JSON parsing and serialization. No real email, external HTTP action or AI request was executed. Browser coverage did not exhaust every field, AI operation or navigation warning.
-
-The first straight-line branch trial registered four edges. With the branches repositioned vertically in a fresh Chrome tab, the five expected edges appeared. Both branch paths targeted the same final node. Attempting a cycle and reusing an occupied output each showed a rejection and left five edges. Validation succeeded. Deleting and reconnecting the first edge restored five. The saved and reopened graph matched, including positions, configs and branch handles.
-
-## 15. Data picker, canvas tests and visual history, 16 December 2026
-
-Django check and migration dry run passed. The complete SQLite suite ran 186 tests in 40.971 seconds, with 177 passes and nine PostgreSQL-specific skips. No database changes were made and PostgreSQL was not rerun. The two existing and five new frontend tests passed. Coverage includes ancestor selection, conditional availability, sample invalidation, nested indexes, masked containers, expected schemas, storage previews and typed or embedded insertion.
-
-Headless Chrome ran against a temporary SQLite database and dedicated loopback services. Synthetic graphs were loaded using Advanced JSON and edited visually. Restoring focus to the browser tab fixed the first automation attempt. Picking people.0.score from the trigger produced the numeric value 42 in Transform. Only the trigger was offered there. The observed result was selectable in Save Record. Preview testing left zero WorkflowRun, StepRun and StoredRecord rows. A deliberately missing reference returned an error and changing the upstream mapping cleared observed data.
-
-Chrome tested Condition, an authenticated HTTP GET against an isolated loopback fixture using the existing HTTP_TEST_URL test setting, and real SMTP delivery to local Mailpit. The response masked the echoed test key and sensitive token. The picker omitted the masked path and warned about a branch-dependent source at a join. The embedded email subject resolved to Hi Demo. A separate Mailpit listener could not start because an existing instance already served port 1025. Its inbox on port 8025 confirmed the synthetic message. The existing instance was left running. No live Gemini request was made. AI field expectations were checked locally and existing automated AI tests remain separate from live provider verification.
-
-Chrome confirmed v1 activation, v2 save, read-only v1 inspection and confirmed restore as v3 with v1 still active. A v1 run queued before deactivation finished successfully afterward. The run button disappeared on deactivation. Run History reported v1 success and the record detail showed numeric score 42. Final counts were one run, three steps and one stored record. Navigating away from another edited draft displayed a discard warning.
-
-After removing the isolated browser build and temporary scripts, npm run lint exited cleanly and npm run build succeeded in 3.11 seconds. Vite reported a 685.67 kB JavaScript bundle and a React compiler dependency directive warning. The final frontend suite passed all seven tests.
-
-## 16. Copilot and integration, phases 3.7 to 3.12, 16 December 2026
-
-Django checks and the migration dry run passed. SQLite ran 204 tests in 48.764 seconds with 193 passes and 11 PostgreSQL-only skips. The nine frontend tests, lint and production build passed. Vite reported the large bundle and dependency directive warnings.
-
-Live testing used a dedicated SQLite file, synthetic token and loopback services. Ten Copilot reservations reached the configured daily call limit. Five gemini-3.5-flash-lite responses reported 2,727 input, 1,687 output and zero thought tokens, estimated USD 0.005036. The first sandbox attempt, workflow explanation and three fix attempts reported Gemini request failed with no usage. Their USD 0.032740 in reservations is an upper estimate. These errors did not establish a provider quota diagnosis. A separate confirmed editor AI step classified the purchase sentence as sales with 83 input and 11 output tokens, estimated USD 0.000053.
-
-Simple generation produced a manual greeting and storage. Branch generation produced both condition handles but incorrectly inserted an output segment before score. Added known-output and manual path checks and a regression test. Live branching was not repeated after the fix. The vague request returned a manual-only draft and clarification questions. In headless Chrome a reference-based proposal was applied, a node renamed, the graph validated, saved and activated. After scrolling the node into view the automation could select it. The Python worker stored hello in messages. Dashboard, Workflows, Credentials, Run History and Records loaded. A separate worker run fetched synthetic loopback HTTP data, delivered to local Mailpit (inbox subject Local synthetic37) and stored the response text.
-
-A real Save Record failure referenced start.mesage instead of start.message. Gemini identified the failed attempt and typo. Live explanation of the workflow and live proposal decisions remain unverified. Chrome was used to correct the mapping manually. Saving v2 left v1 active. Explicit v2 activation and a new worker run stored Synthetic. The original v1 definition and failed execution remained unchanged. Deterministic provider mocks cover proposal generation, rejection, acceptance, replay and stale conflicts, activation and corrected execution. No real customer delivery or Neon connection was used.
-
-Portable PostgreSQL 17.12 passed all 204 tests in 113.331 seconds, including independent-session races for Copilot call reservations and duplicate acceptance. The harness checked the loopback address, port, listener, role, database, data directory and initial database list before running tests. Both temporary clusters stopped and the portable files were removed.
-
-## 17. Phase 3 follow-up verification, 16 December 2026
-
-One fresh synthetic user and a dedicated SQLite file were used. Migrating copilot to 0001 added exactly copilot_copilotcall and copilot_fixproposal. Existing rows compared equal across the user, workflows, version and failed run. No normal application database migration was run.
-
-In headless Chrome, Gemini generated four nodes and three edges. Apply to Canvas, validation, save and activation succeeded. The direct reference {{node_trigger.score}} passed the known-field check. Worker runs stored score 8 only in high and score 5 only in low. Explain Workflow on active v1 returned HTTP 503. Workflow and version snapshots matched afterward. Explanation accuracy remains unverified.
-
-The worker failed genuinely on {{start.mesage}}. Explain Failure correctly identified attempt 1, the save node and the observed message key. Two live proposals changed only the mapping to {{start.message}} in collection verified. Chrome displayed the diff. Reject left only active v1. Accept on the second proposal opened a two-node draft v2 with v1 still active. Replaying acceptance on each decided proposal returned HTTP 409. The corrected definition validated. After explicit activation and a new run in Chrome, the worker stored {"message":"Synthetic"}. The v1 definition, failed run and all original attempts matched their original snapshot.
-
-The gemini-3.5-flash-lite ledger reached ten attempts. Four successes reported 2,014 input tokens, 1,395 output tokens and zero thought tokens, estimated USD 0.004093. Six HTTP 503 responses (three generation, two proposal and one workflow explanation) returned no usage. USD 0.040237 remained reserved for them. No further calls were made.
-
-Django checks and migration dry run passed. SQLite ran 204 tests in 45.844 seconds with 193 passes, 11 expected skips and zero failures. Nine frontend tests, lint and production build passed with existing bundle size and dependency directive warnings. PostgreSQL 204/204 is historical. Models and transaction code were unchanged. Temporary services stopped and verification files were removed.
-
-## Explain Workflow correction, 16 December 2026
-
-A valid structured answer returned HTTP 400 before the fix because the entire response was rejected whenever sanitization changed any field. The redactor even masks the words “basic customer” as possible Basic authorization. The original reported response was unavailable, so its exact match is unknown. Display-only explanations now retain sanitized text. Tests cover partial masking, credentials, blank text, fully masked output and null characters. Generation, diagnosis, repair and budgets retain their existing checks.
-
-The authenticated explain API returned HTTP 200 for an isolated SQLite Customer Data Test draft. Gemini accurately described the manual name and city input, Transform mapping and Save Record into customers. No version was created. Three bounded gemini-3.5-flash-lite attempts included two provider failures with no token metadata and USD 0.012388 reserved in total. The successful call reported 295 input, 171 output and zero thought tokens, estimated USD 0.000516.
-
-SQLite ran 206 tests in 27.541 seconds with 195 passes, 11 expected PostgreSQL skips and no failures. All nine frontend tests, lint and production build passed. Existing bundle size and dependency directive warnings remain.
+All evaluation results are reported using actual automated tests, recorded provider responses, controlled integration tests and manual application verification.

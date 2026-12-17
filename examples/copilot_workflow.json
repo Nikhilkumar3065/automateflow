@@ -1,0 +1,33 @@
+{
+  "nodes": [
+    {
+      "id": "trigger_1",
+      "name": "Manual Trigger",
+      "type": "trigger",
+      "config": {
+        "trigger_type": "manual",
+        "sample_data": {
+          "message": "Hello"
+        }
+      }
+    },
+    {
+      "id": "storage_1",
+      "name": "Save Message",
+      "type": "storage",
+      "config": {
+        "collection": "greetings",
+        "data": {
+          "message": "{{trigger_1.message}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge_1",
+      "source": "trigger_1",
+      "target": "storage_1"
+    }
+  ]
+}

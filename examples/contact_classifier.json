@@ -1,0 +1,81 @@
+{
+  "nodes": [
+    {
+      "id": "start",
+      "name": "start",
+      "type": "trigger",
+      "config": {
+        "trigger_type": "webhook"
+      }
+    },
+    {
+      "id": "classifier",
+      "name": "classifier",
+      "type": "ai",
+      "config": {
+        "operation": "classify",
+        "input": "{{start.message}}",
+        "categories": [
+          "sales",
+          "support"
+        ]
+      }
+    },
+    {
+      "id": "decision",
+      "name": "decision",
+      "type": "condition",
+      "config": {
+        "operator": "equals",
+        "left": "{{classifier.category}}",
+        "right": "sales"
+      }
+    },
+    {
+      "id": "mail",
+      "name": "mail",
+      "type": "email",
+      "config": {
+        "to": "sales@example.test",
+        "subject": "AutomateFlow sales demo",
+        "body": "{{start.message}}"
+      }
+    },
+    {
+      "id": "save",
+      "name": "save",
+      "type": "storage",
+      "config": {
+        "collection": "support",
+        "data": {
+          "message": "{{start.message}}",
+          "category": "{{classifier.category}}"
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "source": "start",
+      "target": "classifier"
+    },
+    {
+      "id": "e1",
+      "source": "classifier",
+      "target": "decision"
+    },
+    {
+      "id": "e2",
+      "source": "decision",
+      "target": "mail",
+      "sourceHandle": "true"
+    },
+    {
+      "id": "e3",
+      "source": "decision",
+      "target": "save",
+      "sourceHandle": "false"
+    }
+  ]
+}

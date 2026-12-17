@@ -144,7 +144,10 @@ elif DB_ENGINE == "sqlite":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
+            "NAME": os.getenv("AUTOMATEFLOW_SQLITE_PATH") or BASE_DIR / "db.sqlite3",
+            # SQLite ignores select_for_update. Acquire the write lock before
+            # reading a queue or webhook row so concurrent writers wait their turn.
+            "OPTIONS": {"transaction_mode": "IMMEDIATE"},
         }
     }
 

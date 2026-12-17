@@ -77,7 +77,8 @@ export default function TriggerPanel({ flow, version, discard }) {
       {flow.is_active && config?.trigger_type === "webhook" && <>
         <p>Show and copy this private URL. Use one key per event. Repeating the same key and JSON
           returns the original run. Changing the JSON with that key returns HTTP 409.
-          Without a key or event_id, each POST starts a separate run.</p>
+          Without a key or event_id, identical JSON shares one run for 60 seconds.
+          Use different keys for intentional repeats.</p>
         {url ? <>
           <code>{url}</code>
           <div className="flow-actions">

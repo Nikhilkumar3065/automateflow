@@ -1,0 +1,1545 @@
+[
+  {
+    "prompt": "Manually save the input message (sample Hello) as message in greetings.",
+    "group": "simple",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "message": "Hello"
+          },
+          "collection": "greetings",
+          "output": {
+            "message": "Hello"
+          }
+        },
+        {
+          "input": {
+            "message": "Example"
+          },
+          "collection": "greetings",
+          "output": {
+            "message": "Example"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000912",
+        "reserved": false,
+        "input_tokens": 596,
+        "output_tokens": 293,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Save Greeting Workflow",
+      "description": "Manually triggers and saves a message into the greetings collection.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "message": "Hello"
+            }
+          }
+        },
+        {
+          "id": "storage_1",
+          "name": "Save Message",
+          "type": "storage",
+          "config": {
+            "collection": "greetings",
+            "data": {
+              "message": "{{trigger_1.message}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "trigger_1",
+          "target": "storage_1"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "greetings",
+            "data": {
+              "message": "Hello"
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "message": "Hello"
+          },
+          "storage_1": {
+            "saved": true,
+            "record_id": 1,
+            "collection": "greetings"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "greetings",
+            "data": {
+              "message": "Example"
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "message": "Example"
+          },
+          "storage_1": {
+            "saved": true,
+            "record_id": 2,
+            "collection": "greetings"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow with a manual trigger that saves a sample message into the greetings collection using a storage node.",
+    "assumptions": [
+      "The input message is provided via sample data in the manual trigger."
+    ],
+    "warnings": [
+      "This draft is not runnable and requires configuration verification."
+    ],
+    "missing": [],
+    "estimated_usd": "0.000912"
+  },
+  {
+    "prompt": "On a webhook store the incoming city as city in places.",
+    "group": "simple",
+    "expected": {
+      "trigger": "webhook",
+      "cases": [
+        {
+          "input": {
+            "city": "Pune"
+          },
+          "collection": "places",
+          "output": {
+            "city": "Pune"
+          }
+        },
+        {
+          "input": {
+            "city": "Example"
+          },
+          "collection": "places",
+          "output": {
+            "city": "Example"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000903",
+        "reserved": false,
+        "input_tokens": 593,
+        "output_tokens": 290,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Webhook City Storage",
+      "description": "Stores incoming city data from a webhook into the places collection.",
+      "nodes": [
+        {
+          "id": "webhook_trigger",
+          "name": "Webhook Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "webhook"
+          }
+        },
+        {
+          "id": "store_city",
+          "name": "Store City",
+          "type": "storage",
+          "config": {
+            "collection": "places",
+            "data": {
+              "city": "{{webhook_trigger.city}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_webhook_to_store",
+          "source": "webhook_trigger",
+          "target": "store_city"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "places",
+            "data": {
+              "city": "Pune"
+            }
+          }
+        ],
+        "outputs": {
+          "webhook_trigger": {
+            "city": "Pune"
+          },
+          "store_city": {
+            "saved": true,
+            "record_id": 3,
+            "collection": "places"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "places",
+            "data": {
+              "city": "Example"
+            }
+          }
+        ],
+        "outputs": {
+          "webhook_trigger": {
+            "city": "Example"
+          },
+          "store_city": {
+            "saved": true,
+            "record_id": 4,
+            "collection": "places"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow that triggers on a webhook and stores the incoming city into the places collection.",
+    "assumptions": [
+      "The webhook payload contains a city field.",
+      "The storage collection name is places."
+    ],
+    "warnings": [
+      "This draft is not fully specified or verified as runnable."
+    ],
+    "missing": [],
+    "estimated_usd": "0.000903"
+  },
+  {
+    "prompt": "Every 60 seconds save a record with status ready in checks.",
+    "group": "simple",
+    "expected": {
+      "trigger": "schedule",
+      "interval": 60,
+      "cases": [
+        {
+          "input": {},
+          "collection": "checks",
+          "output": {
+            "status": "ready"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001024",
+        "reserved": false,
+        "input_tokens": 595,
+        "output_tokens": 338,
+        "thought_tokens": 0
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001042",
+        "reserved": false,
+        "input_tokens": 614,
+        "output_tokens": 343,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": true,
+    "definition": null,
+    "valid": false,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Node trigger_1: Unsupported configuration field.",
+    "estimated_usd": "0.002066"
+  },
+  {
+    "prompt": "Manually transform the input name (sample Mira) into a field called customer.",
+    "group": "simple",
+    "expected": {
+      "trigger": "manual",
+      "transform": "customer",
+      "cases": [
+        {
+          "input": {
+            "name": "Mira"
+          },
+          "collection": null,
+          "output": {
+            "customer": "Mira"
+          }
+        },
+        {
+          "input": {
+            "name": "Example"
+          },
+          "collection": null,
+          "output": {
+            "customer": "Example"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000937",
+        "reserved": false,
+        "input_tokens": 597,
+        "output_tokens": 303,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Transform Name to Customer",
+      "description": "Manually transforms the input name into a customer field.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "name": "Mira"
+            }
+          }
+        },
+        {
+          "id": "transform_1",
+          "name": "Transform Name",
+          "type": "transform",
+          "config": {
+            "mapping": {
+              "customer": "{{trigger_1.name}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "trigger_1",
+          "target": "transform_1"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [],
+        "outputs": {
+          "trigger_1": {
+            "name": "Mira"
+          },
+          "transform_1": {
+            "customer": "Mira"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [],
+        "outputs": {
+          "trigger_1": {
+            "name": "Example"
+          },
+          "transform_1": {
+            "customer": "Example"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow with a manual trigger and a transform node to map the input name to a customer field based on the provided request.",
+    "assumptions": [
+      "The input data provided manually will contain a 'name' field with the value 'Mira' or similar."
+    ],
+    "warnings": [
+      "This draft is not fully validated and lacks explicit production configurations."
+    ],
+    "missing": [],
+    "estimated_usd": "0.000937"
+  },
+  {
+    "prompt": "On a webhook copy the input quantity into count using a transform.",
+    "group": "simple",
+    "expected": {
+      "trigger": "webhook",
+      "transform": "count",
+      "cases": [
+        {
+          "input": {
+            "quantity": 3
+          },
+          "collection": null,
+          "output": {
+            "count": 3
+          }
+        },
+        {
+          "input": {
+            "quantity": 77
+          },
+          "collection": null,
+          "output": {
+            "count": 77
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000874",
+        "reserved": false,
+        "input_tokens": 594,
+        "output_tokens": 278,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Webhook Quantity Transform",
+      "description": "Copies input quantity into count on webhook trigger.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Webhook Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "webhook"
+          }
+        },
+        {
+          "id": "transform_1",
+          "name": "Copy Quantity",
+          "type": "transform",
+          "config": {
+            "mapping": {
+              "count": "{{trigger_1.quantity}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "trigger_1",
+          "target": "transform_1"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [],
+        "outputs": {
+          "trigger_1": {
+            "quantity": 3
+          },
+          "transform_1": {
+            "count": 3
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [],
+        "outputs": {
+          "trigger_1": {
+            "quantity": 77
+          },
+          "transform_1": {
+            "count": 77
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow with a webhook trigger and a transform node to copy the quantity into count as requested.",
+    "assumptions": [
+      "The webhook will receive a JSON payload containing a quantity field."
+    ],
+    "warnings": [
+      "Workflow is a draft and not fully runnable without deployment and endpoint configuration."
+    ],
+    "missing": [],
+    "estimated_usd": "0.000874"
+  },
+  {
+    "prompt": "Manually transform city (sample Delhi) to location and save location in offices.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "transform": "location",
+      "cases": [
+        {
+          "input": {
+            "city": "Delhi"
+          },
+          "collection": "offices",
+          "output": {
+            "location": "Delhi"
+          }
+        },
+        {
+          "input": {
+            "city": "Example"
+          },
+          "collection": "offices",
+          "output": {
+            "location": "Example"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001322",
+        "reserved": false,
+        "input_tokens": 597,
+        "output_tokens": 457,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "City to Office Location Transform",
+      "description": "Manually transforms a city input to a location field and saves it in the offices collection.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "city": "Delhi"
+            }
+          }
+        },
+        {
+          "id": "transform_1",
+          "name": "Map City to Location",
+          "type": "transform",
+          "config": {
+            "mapping": {
+              "location": "{{trigger_1.city}}"
+            }
+          }
+        },
+        {
+          "id": "storage_1",
+          "name": "Save to Offices",
+          "type": "storage",
+          "config": {
+            "collection": "offices",
+            "data": {
+              "location": "{{transform_1.location}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "trigger_1",
+          "target": "transform_1"
+        },
+        {
+          "id": "e2",
+          "source": "transform_1",
+          "target": "storage_1"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "offices",
+            "data": {
+              "location": "Delhi"
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "city": "Delhi"
+          },
+          "transform_1": {
+            "location": "Delhi"
+          },
+          "storage_1": {
+            "saved": true,
+            "record_id": 5,
+            "collection": "offices"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "offices",
+            "data": {
+              "location": "Example"
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "city": "Example"
+          },
+          "transform_1": {
+            "location": "Example"
+          },
+          "storage_1": {
+            "saved": true,
+            "record_id": 6,
+            "collection": "offices"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow with a manual trigger using the sample city 'Delhi', a transform node to map the city to location, and a storage node to save the location into the offices collection.",
+    "assumptions": [
+      "The input data has a city field with the sample value Delhi.",
+      "The offices collection should store the transformed location object."
+    ],
+    "warnings": [
+      "This draft is not fully verified and requires confirmation of the exact schema for the offices collection."
+    ],
+    "missing": [
+      "Are there any additional fields required in the offices collection besides location?"
+    ],
+    "estimated_usd": "0.001322"
+  },
+  {
+    "prompt": "On a webhook transform price to amount and save amount in invoices.",
+    "group": "multi",
+    "expected": {
+      "trigger": "webhook",
+      "transform": "amount",
+      "cases": [
+        {
+          "input": {
+            "price": 12
+          },
+          "collection": "invoices",
+          "output": {
+            "amount": 12
+          }
+        },
+        {
+          "input": {
+            "price": 77
+          },
+          "collection": "invoices",
+          "output": {
+            "amount": 77
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001229",
+        "reserved": false,
+        "input_tokens": 594,
+        "output_tokens": 420,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Webhook Transform and Save",
+      "description": "Transforms price to amount from incoming webhook data and saves it to invoices collection.",
+      "nodes": [
+        {
+          "id": "node_webhook",
+          "name": "Webhook Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "webhook"
+          }
+        },
+        {
+          "id": "node_transform",
+          "name": "Transform Price",
+          "type": "transform",
+          "config": {
+            "mapping": {
+              "amount": "{{node_webhook.price}}"
+            }
+          }
+        },
+        {
+          "id": "node_storage",
+          "name": "Save Invoices",
+          "type": "storage",
+          "config": {
+            "collection": "invoices",
+            "data": {
+              "amount": "{{node_transform.amount}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "node_webhook",
+          "target": "node_transform"
+        },
+        {
+          "id": "edge_2",
+          "source": "node_transform",
+          "target": "node_storage"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "invoices",
+            "data": {
+              "amount": 12
+            }
+          }
+        ],
+        "outputs": {
+          "node_webhook": {
+            "price": 12
+          },
+          "node_transform": {
+            "amount": 12
+          },
+          "node_storage": {
+            "saved": true,
+            "record_id": 7,
+            "collection": "invoices"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "invoices",
+            "data": {
+              "amount": 77
+            }
+          }
+        ],
+        "outputs": {
+          "node_webhook": {
+            "price": 77
+          },
+          "node_transform": {
+            "amount": 77
+          },
+          "node_storage": {
+            "saved": true,
+            "record_id": 8,
+            "collection": "invoices"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "explanation": "Created a draft workflow with a webhook trigger, a transform node to change price to amount, and a storage node to save the data into the invoices collection.",
+    "assumptions": [
+      "Webhook payload contains a price field that needs to be mapped to amount."
+    ],
+    "warnings": [
+      "The workflow is a draft and lacks explicit webhook URL configuration details."
+    ],
+    "missing": [
+      "What specific price field path should be expected in the webhook payload?"
+    ],
+    "estimated_usd": "0.001229"
+  },
+  {
+    "prompt": "Manually route input score (sample 8) above 5 to high and all other scores to low, saving score in the selected collection.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "score": 8
+          },
+          "collection": "high",
+          "output": {
+            "score": 8
+          }
+        },
+        {
+          "input": {
+            "score": 5
+          },
+          "collection": "low",
+          "output": {
+            "score": 5
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001658",
+        "reserved": false,
+        "input_tokens": 610,
+        "output_tokens": 590,
+        "thought_tokens": 0
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001598",
+        "reserved": false,
+        "input_tokens": 641,
+        "output_tokens": 562,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": true,
+    "definition": {
+      "name": "Score Routing Workflow",
+      "description": "Routes scores above 5 to a high collection and others to a low collection.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "score": 8
+            }
+          }
+        },
+        {
+          "id": "condition_1",
+          "name": "Check Score",
+          "type": "condition",
+          "config": {
+            "left": "{{trigger_1.score}}",
+            "operator": "greater_than",
+            "right": 5
+          }
+        },
+        {
+          "id": "storage_high",
+          "name": "Save High Score",
+          "type": "storage",
+          "config": {
+            "collection": "high_scores",
+            "data": {
+              "score": "{{trigger_1.score}}"
+            }
+          }
+        },
+        {
+          "id": "storage_low",
+          "name": "Save Low Score",
+          "type": "storage",
+          "config": {
+            "collection": "low_scores",
+            "data": {
+              "score": "{{trigger_1.score}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "trigger_1",
+          "target": "condition_1"
+        },
+        {
+          "id": "e2",
+          "source": "condition_1",
+          "target": "storage_high",
+          "sourceHandle": "true"
+        },
+        {
+          "id": "e3",
+          "source": "condition_1",
+          "target": "storage_low",
+          "sourceHandle": "false"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "high_scores",
+            "data": {
+              "score": 8
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "score": 8
+          },
+          "condition_1": {
+            "result": true,
+            "branch": "true"
+          },
+          "storage_high": {
+            "saved": true,
+            "record_id": 9,
+            "collection": "high_scores"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "low_scores",
+            "data": {
+              "score": 5
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "score": 5
+          },
+          "condition_1": {
+            "result": false,
+            "branch": "false"
+          },
+          "storage_low": {
+            "saved": true,
+            "record_id": 10,
+            "collection": "low_scores"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": false,
+    "reason": "Trigger, mapping or output mismatch.",
+    "explanation": "Created a draft workflow with a manual trigger, a condition to check if the score is greater than 5, and storage nodes for high and low scores based on the branch result.",
+    "assumptions": [
+      "The input data has a score field.",
+      "The storage collection name is assumed to be 'scores' as none was specified."
+    ],
+    "warnings": [
+      "Collection name is an assumption; please update it with the desired collection."
+    ],
+    "missing": [
+      "What is the exact collection name where the scores should be saved?"
+    ],
+    "estimated_usd": "0.003256"
+  },
+  {
+    "prompt": "On webhook save the incoming role in admins if role equals admin and in others otherwise.",
+    "group": "multi",
+    "expected": {
+      "trigger": "webhook",
+      "cases": [
+        {
+          "input": {
+            "role": "admin"
+          },
+          "collection": "admins",
+          "output": {
+            "role": "admin"
+          }
+        },
+        {
+          "input": {
+            "role": "guest"
+          },
+          "collection": "others",
+          "output": {
+            "role": "guest"
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.006915",
+        "reserved": true
+      }
+    ],
+    "correction": false,
+    "definition": null,
+    "valid": null,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "estimated_usd": "0.006915"
+  },
+  {
+    "prompt": "Manually save input stock (sample 0) in empty if stock equals zero, otherwise save stock in available.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "stock": 0
+          },
+          "collection": "empty",
+          "output": {
+            "stock": 0
+          }
+        },
+        {
+          "input": {
+            "stock": 4
+          },
+          "collection": "available",
+          "output": {
+            "stock": 4
+          }
+        }
+      ]
+    },
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001602",
+        "reserved": false,
+        "input_tokens": 604,
+        "output_tokens": 568,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Stock Conditional Save Workflow",
+      "description": "Checks if stock equals zero and saves it to either the empty or available collection.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "stock": 0
+            }
+          }
+        },
+        {
+          "id": "condition_1",
+          "name": "Check Stock Zero",
+          "type": "condition",
+          "config": {
+            "left": "{{trigger_1.stock}}",
+            "operator": "equals",
+            "right": 0
+          }
+        },
+        {
+          "id": "storage_empty",
+          "name": "Save to Empty",
+          "type": "storage",
+          "config": {
+            "collection": "empty",
+            "data": {
+              "stock": "{{trigger_1.stock}}"
+            }
+          }
+        },
+        {
+          "id": "storage_available",
+          "name": "Save to Available",
+          "type": "storage",
+          "config": {
+            "collection": "available",
+            "data": {
+              "stock": "{{trigger_1.stock}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "trigger_1",
+          "target": "condition_1"
+        },
+        {
+          "id": "edge_2",
+          "source": "condition_1",
+          "target": "storage_empty",
+          "sourceHandle": "true"
+        },
+        {
+          "id": "edge_3",
+          "source": "condition_1",
+          "target": "storage_available",
+          "sourceHandle": "false"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "empty",
+            "data": {
+              "stock": 0
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "stock": 0
+          },
+          "condition_1": {
+            "result": true,
+            "branch": "true"
+          },
+          "storage_empty": {
+            "saved": true,
+            "record_id": 1,
+            "collection": "empty"
+          }
+        }
+      },
+      {
+        "status": "success",
+        "error": "",
+        "records": [
+          {
+            "collection": "available",
+            "data": {
+              "stock": 4
+            }
+          }
+        ],
+        "outputs": {
+          "trigger_1": {
+            "stock": 4
+          },
+          "condition_1": {
+            "result": false,
+            "branch": "false"
+          },
+          "storage_available": {
+            "saved": true,
+            "record_id": 2,
+            "collection": "available"
+          }
+        }
+      }
+    ],
+    "runnable": true,
+    "correct": true,
+    "reason": null,
+    "estimated_usd": "0.001602",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "Created a partial draft workflow to manually input stock data, check if stock is zero using a condition node, and save the result into different collections depending on the condition outcome.",
+    "assumptions": [
+      "Sample data contains a 'stock' field.",
+      "Storage collection names are defaulted to 'empty' and 'available' based on the request."
+    ],
+    "warnings": [
+      "Workflow is a draft and requires confirmation for actual storage collection names."
+    ],
+    "missing": [
+      "Please confirm the exact collection names to use for storage instead of 'empty' and 'available'."
+    ]
+  },
+  {
+    "prompt": "Notify my team whenever something important happens.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit.",
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000825",
+        "reserved": false,
+        "input_tokens": 589,
+        "output_tokens": 259,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Team Notification Draft",
+      "description": "Draft workflow to notify the team about important events.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {}
+          }
+        }
+      ],
+      "edges": []
+    },
+    "valid": true,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Asked for clarification without external actions.",
+    "estimated_usd": "0.000825",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "Created a draft workflow with a manual trigger to handle team notifications, but missing specific details such as the team's contact information, the definition of important events, and the notification channel.",
+    "assumptions": [
+      "The notification channel defaults to email based on available tools.",
+      "The recipient and trigger conditions will be provided later."
+    ],
+    "warnings": [
+      "No explicit recipient or notification criteria were provided in the request.",
+      "This workflow is a draft and is not fully runnable without missing details."
+    ],
+    "missing": [
+      "What defines an important event that should trigger the notification?",
+      "What is the team's email address or notification destination?"
+    ],
+    "clarification": true
+  },
+  {
+    "prompt": "Sync my contacts.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit.",
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000718",
+        "reserved": false,
+        "input_tokens": 585,
+        "output_tokens": 217,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Sync Contacts Draft",
+      "description": "Draft workflow to sync contacts.",
+      "nodes": [
+        {
+          "id": "node_trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {}
+          }
+        }
+      ],
+      "edges": []
+    },
+    "valid": true,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Asked for clarification without external actions.",
+    "estimated_usd": "0.000718",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "Created a safe partial draft workflow for syncing contacts based on a vague request. Included a manual trigger and asked for the missing details.",
+    "assumptions": [
+      "The user wants to manually initiate contact synchronization."
+    ],
+    "warnings": [
+      "Workflow is incomplete due to missing integration details and cannot be executed safely."
+    ],
+    "missing": [
+      "What is the source system or API for the contacts?",
+      "What is the destination system or API where contacts should be synced?"
+    ],
+    "clarification": true
+  },
+  {
+    "prompt": "Send the weekly report.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit.",
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000749",
+        "reserved": false,
+        "input_tokens": 586,
+        "output_tokens": 229,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Weekly Report Workflow Draft",
+      "description": "A draft workflow to generate and send a weekly report.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {}
+          }
+        }
+      ],
+      "edges": []
+    },
+    "valid": true,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Asked for clarification without external actions.",
+    "estimated_usd": "0.000749",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "A partial draft workflow for sending a weekly report has been created starting with a manual trigger, but details such as the recipient email address and the content generation mechanism are missing.",
+    "assumptions": [
+      "The user will provide the recipient email address and report content details later."
+    ],
+    "warnings": [
+      "The workflow is a draft and cannot be run without specifying the email recipient and content."
+    ],
+    "missing": [
+      "What is the recipient email address?",
+      "What are the contents or source of the weekly report?"
+    ],
+    "clarification": true
+  },
+  {
+    "prompt": "Organize incoming feedback.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit.",
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001079",
+        "reserved": false,
+        "input_tokens": 586,
+        "output_tokens": 361,
+        "thought_tokens": 0
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.001069",
+        "reserved": false,
+        "input_tokens": 604,
+        "output_tokens": 355,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": true,
+    "definition": {
+      "name": "Organize Incoming Feedback Draft",
+      "description": "A draft workflow to receive and process incoming feedback.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {
+              "feedback_text": "sample feedback"
+            }
+          }
+        },
+        {
+          "id": "transform_1",
+          "name": "Transform Feedback",
+          "type": "transform",
+          "config": {
+            "mapping": {
+              "feedback": "{{trigger_1.feedback_text}}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "edge_1",
+          "source": "trigger_1",
+          "target": "transform_1"
+        }
+      ]
+    },
+    "valid": true,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Asked for clarification without external actions.",
+    "estimated_usd": "0.002148",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "Draft workflow for organizing incoming feedback. The trigger has been corrected to output an object directly containing feedback data as requested by the validation error.",
+    "assumptions": [
+      "Feedback data will be provided via manual trigger sample data object.",
+      "A transform node will be used to structure the feedback before storage."
+    ],
+    "warnings": [
+      "This draft is incomplete and not runnable until the missing feedback fields and storage details are provided."
+    ],
+    "missing": [
+      "What specific fields are expected in the incoming feedback data?",
+      "Where should the organized feedback be stored?"
+    ],
+    "clarification": true
+  },
+  {
+    "prompt": "Follow up with leads.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit.",
+    "model": "gemini-3.5-flash-lite",
+    "usage": [
+      {
+        "model": "gemini-3.5-flash-lite",
+        "estimated_cost": "0.000766",
+        "reserved": false,
+        "input_tokens": 586,
+        "output_tokens": 236,
+        "thought_tokens": 0
+      }
+    ],
+    "correction": false,
+    "definition": {
+      "name": "Lead Follow-Up Draft",
+      "description": "Draft workflow for following up with leads.",
+      "nodes": [
+        {
+          "id": "trigger_1",
+          "name": "Manual Trigger",
+          "type": "trigger",
+          "config": {
+            "trigger_type": "manual",
+            "sample_data": {}
+          }
+        }
+      ],
+      "edges": []
+    },
+    "valid": true,
+    "execution": [],
+    "runnable": false,
+    "correct": false,
+    "reason": "Asked for clarification without external actions.",
+    "estimated_usd": "0.000766",
+    "previous_reason": "Not attempted after Gemini is temporarily unavailable (HTTP 503). Try again later.",
+    "explanation": "Created a safe partial draft workflow for following up with leads, starting with a manual trigger.",
+    "assumptions": [
+      "The lead contact information and follow-up content details are not provided and must be gathered."
+    ],
+    "warnings": [
+      "No specific lead data or email destinations were provided, so the workflow contains only a placeholder trigger."
+    ],
+    "missing": [
+      "What specific lead information or data source should be used?",
+      "What is the content of the follow-up message?",
+      "Where or to whom should the follow-up be sent?"
+    ],
+    "clarification": true
+  }
+]

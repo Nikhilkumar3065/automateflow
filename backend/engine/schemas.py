@@ -111,6 +111,9 @@ def validate_node_config(kind, config, upstream, owner, resolved=False):
             require(type(interval) is int and 1 <= interval <= 31536000,
                     "interval_seconds must be an integer from 1 to 31536000.")
             required.append("interval_seconds")
+        if trigger != "manual":
+            require(set(config) <= set(required),
+                    f"{trigger} trigger accepts only {', '.join(required)}. Remove other fields.")
     elif kind == "http":
         optional = ["headers", "body", "timeout", "credential_id"]
     elif kind == "condition":

@@ -1,0 +1,291 @@
+[
+  {
+    "prompt": "Manually save the input message (sample Hello) as message in greetings.",
+    "group": "simple",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "message": "Hello"
+          },
+          "collection": "greetings",
+          "output": {
+            "message": "Hello"
+          }
+        },
+        {
+          "input": {
+            "message": "Example"
+          },
+          "collection": "greetings",
+          "output": {
+            "message": "Example"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "On a webhook store the incoming city as city in places.",
+    "group": "simple",
+    "expected": {
+      "trigger": "webhook",
+      "cases": [
+        {
+          "input": {
+            "city": "Pune"
+          },
+          "collection": "places",
+          "output": {
+            "city": "Pune"
+          }
+        },
+        {
+          "input": {
+            "city": "Example"
+          },
+          "collection": "places",
+          "output": {
+            "city": "Example"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Every 60 seconds save a record with status ready in checks.",
+    "group": "simple",
+    "expected": {
+      "trigger": "schedule",
+      "interval": 60,
+      "cases": [
+        {
+          "input": {},
+          "collection": "checks",
+          "output": {
+            "status": "ready"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Manually transform the input name (sample Mira) into a field called customer.",
+    "group": "simple",
+    "expected": {
+      "trigger": "manual",
+      "transform": "customer",
+      "cases": [
+        {
+          "input": {
+            "name": "Mira"
+          },
+          "collection": null,
+          "output": {
+            "customer": "Mira"
+          }
+        },
+        {
+          "input": {
+            "name": "Example"
+          },
+          "collection": null,
+          "output": {
+            "customer": "Example"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "On a webhook copy the input quantity into count using a transform.",
+    "group": "simple",
+    "expected": {
+      "trigger": "webhook",
+      "transform": "count",
+      "cases": [
+        {
+          "input": {
+            "quantity": 3
+          },
+          "collection": null,
+          "output": {
+            "count": 3
+          }
+        },
+        {
+          "input": {
+            "quantity": 77
+          },
+          "collection": null,
+          "output": {
+            "count": 77
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Manually transform city (sample Delhi) to location and save location in offices.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "transform": "location",
+      "cases": [
+        {
+          "input": {
+            "city": "Delhi"
+          },
+          "collection": "offices",
+          "output": {
+            "location": "Delhi"
+          }
+        },
+        {
+          "input": {
+            "city": "Example"
+          },
+          "collection": "offices",
+          "output": {
+            "location": "Example"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "On a webhook transform price to amount and save amount in invoices.",
+    "group": "multi",
+    "expected": {
+      "trigger": "webhook",
+      "transform": "amount",
+      "cases": [
+        {
+          "input": {
+            "price": 12
+          },
+          "collection": "invoices",
+          "output": {
+            "amount": 12
+          }
+        },
+        {
+          "input": {
+            "price": 77
+          },
+          "collection": "invoices",
+          "output": {
+            "amount": 77
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Manually route input score (sample 8) above 5 to high and all other scores to low, saving score in the selected collection.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "score": 8
+          },
+          "collection": "high",
+          "output": {
+            "score": 8
+          }
+        },
+        {
+          "input": {
+            "score": 5
+          },
+          "collection": "low",
+          "output": {
+            "score": 5
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "On webhook save the incoming role in admins if role equals admin and in others otherwise.",
+    "group": "multi",
+    "expected": {
+      "trigger": "webhook",
+      "cases": [
+        {
+          "input": {
+            "role": "admin"
+          },
+          "collection": "admins",
+          "output": {
+            "role": "admin"
+          }
+        },
+        {
+          "input": {
+            "role": "guest"
+          },
+          "collection": "others",
+          "output": {
+            "role": "guest"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Manually save input stock (sample 0) in empty if stock equals zero, otherwise save stock in available.",
+    "group": "multi",
+    "expected": {
+      "trigger": "manual",
+      "cases": [
+        {
+          "input": {
+            "stock": 0
+          },
+          "collection": "empty",
+          "output": {
+            "stock": 0
+          }
+        },
+        {
+          "input": {
+            "stock": 4
+          },
+          "collection": "available",
+          "output": {
+            "stock": 4
+          }
+        }
+      ]
+    }
+  },
+  {
+    "prompt": "Notify my team whenever something important happens.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit."
+  },
+  {
+    "prompt": "Sync my contacts.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit."
+  },
+  {
+    "prompt": "Send the weekly report.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit."
+  },
+  {
+    "prompt": "Organize incoming feedback.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit."
+  },
+  {
+    "prompt": "Follow up with leads.",
+    "group": "vague",
+    "expected": "Ask for missing details without external actions. Incomplete drafts receive no execution credit."
+  }
+]

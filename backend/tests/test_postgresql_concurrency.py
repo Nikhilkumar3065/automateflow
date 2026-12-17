@@ -145,6 +145,17 @@ class PostgreSQLConcurrencyTests(TransactionTestCase):
         self.assertEqual(WebhookEvent.objects.get().run_id, run.pk)
         self.assertEqual([r.data["run_id"] for r in responses], [run.pk, run.pk])
 
+    def test_concurrent_unkeyed_webhooks(self):
+        self.activate("webhook")
+        url = f"/api/webhooks/{self.flow.webhook_token}/"
+        payloads = [{"n": 1, "nested": {"a": 2, "b": 3}},
+                    {"nested": {"b": 3, "a": 2}, "n": 1}]
+        responses = self.race(lambda i: APIClient().post(url, payloads[i], format="json"))
+        self.assertCountEqual([r.status_code for r in responses], [200, 202])
+        run = WorkflowRun.objects.get()
+        self.assertEqual(WebhookEvent.objects.get().run_id, run.pk)
+        self.assertTrue(all(r.data["run_id"] == run.pk for r in responses))
+
     def test_schedule(self):
         self.activate("schedule")
         sync_schedule(self.flow)

@@ -87,6 +87,15 @@ def validate_workflow(definition, owner=None):
                 "Use at most 256 KB of JSON without null characters.")
         require(isinstance(definition, dict) and "nodes" in definition and "edges" in definition,
                 "Provide an object with nodes and edges.")
+        if owner is not None:
+            from .redactor import owner_secrets, mask_known
+            from executions.services import RunError
+            try:
+                secrets = owner_secrets(owner)
+            except RunError as exc:
+                return [str(exc)]
+            text = raw.decode()
+            require(mask_known(text, secrets) == text, "Use saved credentials instead of inline secrets.")
         require(set(definition) <= {"nodes", "edges", "name", "description", "change_summary"},
                 "Unexpected workflow property.")
         for field, limit in (("name", 200), ("description", 4000), ("change_summary", 500)):
