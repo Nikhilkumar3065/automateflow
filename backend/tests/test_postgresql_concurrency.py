@@ -77,6 +77,34 @@ class PostgreSQLConcurrencyTests(TransactionTestCase):
         client.force_authenticate(self.owner)
         return client.post(url, data, format="json")
 
+    @override_settings(MAX_AI_CALLS=1, MAX_AI_COST=1)
+    def test_copilot_reservations(self):
+        from copilot.service import reserve
+
+        def attempt(index):
+            try:
+                reserve(self.owner, 500)
+                return True
+            except RunError:
+                return False
+
+        self.assertCountEqual(self.race(attempt), [True, False])
+        self.assertEqual(self.owner.copilotcall_set.count(), 1)
+
+    def test_copilot_acceptance(self):
+        from copilot.models import FixProposal
+
+        self.activate(action=node("map", mapping={"text": "{{start.typo}}"}))
+        run = WorkflowRun.objects.create(workflow=self.flow, version=self.flow.active_version,
+                                         status="failed", failed_node="map",
+                                         error_message="Missing data reference: {{start.typo}}")
+        run.step_runs.create(node_id="start", status="success", output_data={"message": "hello"})
+        proposal = FixProposal.objects.create(run=run, base=run.version, original="{{start.typo}}",
+                                              replacement="{{start.message}}")
+        responses = self.race(lambda i: self.post("/api/copilot/accept-fix/", {"proposal_id": proposal.pk}))
+        self.assertCountEqual([r.status_code for r in responses], [201, 409])
+        self.assertEqual(self.flow.versions.count(), 2)
+
     def test_versions(self):
         self.activate()
         original = self.flow.versions.values().get()

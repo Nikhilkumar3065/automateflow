@@ -1,5 +1,5 @@
-import {
-  BrowserRouter,
+﻿import {
+  createBrowserRouter, RouterProvider,
   Routes,
   Route,
   Navigate,
@@ -115,10 +115,8 @@ function AppRoutes() {
 }
 
 
+const router = createBrowserRouter([{ path: "*", element: <AppRoutes /> }]);
+
 export default function App() {
-  return (
-    <BrowserRouter>
-      <AppRoutes />
-    </BrowserRouter>
-  );
+  return <RouterProvider router={router} />;
 }

@@ -3364,3 +3364,35 @@ This document represents the proposed architecture and implementation plan.
 After completing the project, the architecture, folder structure, database schema, security controls, selected AI model, execution limits and evaluation results will be reviewed against the actual implementation.
 
 Any changes, incomplete requirements or remaining limitations will be documented transparently in the final submission.
+
+## Phase 3.1 to 3.3 visual editor
+
+Creating a workflow saves its name and description and opens an empty canvas. The details page loads the latest immutable version, independently of the active trigger panel. React Flow 13 handles interaction. The Python validator and worker remain authoritative. A validated advanced JSON draft can return to visual editing.
+
+The adapter stores only id, type, name, config and position for nodes and id, source, target and optional sourceHandle for connections. Missing positions receive a four-column layout in definition order. No history is rewritten. Selection, measurements, viewport and branch labels stay local. A condition owns one true and one false output, other steps have one output, and multiple paths can enter an action. A reachability check rejects loops before saving.
+
+Configuration uses the existing credential metadata endpoint. The private webhook URL stays in the active trigger panel. Invalid JSON stays local and blocks switching nodes or saving until corrected. Navigation and reload warn on unsaved drafts. Version activation remains a separate action.
+
+## Phase 3.4 to 3.6 data mapping, testing and history
+
+Focus a supported configuration field to open its picker. A reverse walk finds upstream steps. If the trigger is still reachable when a source is excluded, that source may be skipped. The picker labels inferred schema paths as Expected and sanitized step-test fields as Observed. Only reference-compatible keys and numeric indexes are selectable. Masked fields and containers holding masks are excluded. The picker inserts a template with the real node ID. The Python mapper still resolves standalone values with their original types and embedded scalars as text.
+
+The selected step uses the existing owner-scoped test-step endpoint. Other unfinished steps stay unexecuted. Synthetic samples and returned results live in React state. Successful samples can prefill downstream tests. Editing a node or changing its incoming connections clears dependent results, as does retesting or clearing a source. Moving a step preserves its samples. Storage previews differ from saved outputs, so only the runtime storage schema is offered. Mailpit, HTTP and AI tests require explicit confirmation. Existing backend restrictions, redaction, deadlines and AI budgets apply.
+
+Version history displays a separate read-only graph while retaining the draft. Users can inspect selected configurations or return to editing. Confirmed undo creates another immutable version. Activation requires confirmation and uses a saved version ID. Saving or restoring leaves activation unchanged. The existing trigger panel and worker continue to use the version pinned at acceptance.
+
+## Phases 3.7 to 3.12 – Copilot implementation
+
+The editor and failed Run Details page use six authenticated POST routes under /api/copilot/. Generate accepts a prompt. Explain accepts a workflow ID and either a local definition or an owned version ID. Explain-failure and propose-fix load the owner's failed run and its pinned definition. Accept-fix and reject-fix take a proposal UUID. The server derives ownership through the workflow.
+
+The existing Gemini Interactions client uses gemini-3.5-flash-lite with one SDK attempt, no conversation storage and a 30-second request timeout. Copilot limits prompt plus schema to 16,000 bytes, output text to 32,000 bytes and generation to the configured token cap. Pydantic checks JSON responses. Each generated node carries its type-specific configuration as encoded JSON. Django decodes it, validates the graph and checks known output names, manual sample paths and literal destinations. Generation can request one correction with validation feedback. Incomplete requests can yield a partial graph and setup questions. Applying replaces the local canvas after a dirty-state check. The existing workflow name and description remain unchanged. Saving and activating are separate decisions.
+
+The server selects step attempts and recovery metadata without sending the private checkpoint. It masks recognized sensitive fields, configured secrets, owner credential values and webhook tokens. Unknown free-text secrets cannot reliably be recognized. External data is marked untrusted. Gemini has no execution tools. Large definitions and evidence can exceed the input limit.
+
+CopilotCall records one reservation per provider attempt. A transaction locks the owner before checking the rolling 24-hour call and USD totals against MAX_AI_CALLS and MAX_AI_COST. This ledger is separate from runs and step previews. The existing pricing function includes thinking tokens. Failed calls or incomplete usage retain conservative estimates. Prompts and raw replies are absent from the ledger.
+
+FixProposal stores the run, base version, original and replacement references and decision status. The only supported patch corrects a confirmed missing reference within failed Transform mapping or Save Record data using an observed path on the same source. The server resolves the resulting configuration against sanitized successful outputs and validates the full graph. The preview compares actual configurations. Acceptance locks the proposal, workflow and run, checks the latest version and failure, rebuilds the patch and calls the existing version writer in one transaction. Rejection only changes proposal status. Neither operation activates a workflow.
+
+### Phase 3 follow-up verification, 16 December 2026
+
+The limited repair path satisfies the tested assignment scenario. A same-source correction preserves the destination and graph while requiring observed evidence, a validated preview and explicit review. Live Chrome testing confirmed rejection, separate acceptance, replay protection, manual activation and successful storage. Both paths of a generated condition used direct trigger output. Live workflow explanation remains unconfirmed after HTTP 503. A before-and-after comparison confirmed that the failed explanation request left the selected workflow and its versions unchanged.

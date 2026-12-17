@@ -620,3 +620,39 @@ th {
     font-size: 25px;
   }
 }
+.builder { display:grid; grid-template-columns: 175px minmax(0,1fr) 245px; gap:12px; margin:16px 0; }
+.builder h3 { font-size:15px; margin:10px 0; }
+.builder small, .step-card strong { display:block; }
+.builder small { color:#52647b; font-size:12px; margin-top:4px; }
+.flows .palette button { text-align:left; font-size:13px; width:100%; margin-bottom:5px; padding:8px; }
+.palette svg { vertical-align:middle; color:#2563eb; }
+.inspector { max-height:600px; overflow:auto; padding:0 6px 12px; }
+.inspector label::first-letter { text-transform:uppercase; }
+.workspace { position:relative; height:600px; background:#f8fafc; border:1px solid #dbe4ef; border-radius:10px; overflow:hidden; }
+.flows .workspace [role] { margin:0; }
+.flows .workspace button { padding:5px; border-radius:0; }
+.empty-tip { position:absolute; top:42%; width:100%; text-align:center; color:#52647b; pointer-events:none; }
+.step-card { position:relative; width:182px; padding:11px 15px; background:white; border:1px solid #cbd5e1; border-top:4px solid #2563eb; border-radius:10px; box-shadow:0 4px 12px #132e5410; font-size:14px; }
+.step-card.trigger { border-top-color:#059669; }
+.step-card.condition { border-top-color:#d97706; padding-right:50px; font-size:12px; }
+.step-card.ai { border-top-color:#9333ea; }
+.step-card.chosen { outline:2px solid #2563eb; outline-offset:3px; }
+.workspace .react-flow__handle { width:12px; height:12px; background:#2563eb; }
+.workspace .react-flow__edge-path { stroke-width:2; }
+.workspace .selected .react-flow__edge-path { stroke:#2563eb; stroke-width:4; }
+@media(max-width:1180px) {
+  .builder { grid-template-columns:160px minmax(0,1fr); }
+  .inspector { grid-column:1/-1; max-height:none; }
+}
+@media(max-width:700px) {
+  .builder { display:block; }
+  .palette { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+  .workspace { height:420px; }
+}
+.builder.snapshot { grid-template-columns:minmax(0,1fr) 280px; }
+.builder .data-picker { background:#f1f5fd; border:1px solid #dbe4ef; border-radius:10px; padding:10px; margin:12px 0; font-size:14px; }
+.data-picker summary, .flows details summary { cursor:pointer; margin:8px 0; color:#1e40af; }
+.flows .data-picker button { display:block; width:100%; text-align:left; margin:5px 0; padding:7px; overflow-wrap:anywhere; }
+.flows .inspector .trigger-panel { padding:10px; font-size:13px; }
+.inspector pre { font-size:12px; }
+@media(max-width:1180px) { .builder.snapshot { display:block; } }

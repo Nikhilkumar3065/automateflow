@@ -3,9 +3,13 @@ from django.urls import path, include
 from executions import run_views
 from executions.action_views import Records, TestStep
 from credentials.views import Credentials, Detail
+from copilot.views import Copilot
 
 
 urlpatterns = [
+    path(f"api/copilot/{action}/", Copilot.as_view(action=action))
+    for action in ("generate", "explain", "explain-failure", "propose-fix", "accept-fix", "reject-fix")
+] + [
     path("api/credentials/", Credentials.as_view()),
     path("api/credentials/<int:pk>/", Detail.as_view()),
     path("api/records/", Records.as_view()),

@@ -2,6 +2,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useState } from "react";
 import { retryRun } from "../services/executionService";
 import useRuns from "../hooks/useRuns";
+import Copilot from "../components/Copilot";
 
 function Result({ item }) {
   return <>
@@ -72,6 +73,7 @@ export default function RunDetails() {
         {row.status === "queued" && <p>Waiting for the background worker.</p>}
         <Result item={row} />
       </section>
+      {row.status === "failed" && <Copilot key={id} runId={id} flowId={row.workflow_id} />}
       <h2>Step attempts ({row.steps.length})</h2>
       {row.steps.map(step => <article key={step.node_id + ":" + step.attempt} className="dashboard-panel">
         <h2>{step.node_name} · {step.node_type} · Attempt {step.attempt}</h2>
